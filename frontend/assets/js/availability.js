@@ -1,10 +1,145 @@
-let records=[{id:1,panelist:"Dr. Maria Santos",date:"2026-12-10",start:"08:00",end:"12:00",status:"Available"},{id:2,panelist:"Dr. Maria Santos",date:"2026-12-11",start:"13:00",end:"17:00",status:"Available"},{id:3,panelist:"Engr. John Reyes",date:"2026-12-10",start:"09:00",end:"15:00",status:"Available"},{id:4,panelist:"Prof. Ana Mendoza",date:"2026-12-12",start:"10:00",end:"12:00",status:"Unavailable"}];
-const panelists=["Dr. Maria Santos","Engr. John Reyes","Prof. Ana Mendoza","Dr. Carlo Dela Cruz"],panelistInput=document.getElementById("availabilityPanelist"),dateInput=document.getElementById("availabilityDate"),startInput=document.getElementById("availabilityStart"),endInput=document.getElementById("availabilityEnd"),statusInput=document.getElementById("availabilityStatus"),form=document.getElementById("availabilityForm"),tableBody=document.getElementById("availabilityTableBody"),searchInput=document.getElementById("availabilitySearch"),filterInput=document.getElementById("availabilityFilter"),notice=document.getElementById("availabilityNotice");
-let editingId=null;panelists.forEach(p=>panelistInput.append(new Option(p,p)));
-function formatDate(v){return new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric"}).format(new Date(v+"T00:00:00"))}function formatTime(v){const[h,m]=v.split(":").map(Number),s=h>=12?"PM":"AM";return `${h%12||12}:${String(m).padStart(2,"0")} ${s}`}
-function render(){const term=searchInput.value.toLowerCase(),status=filterInput.value,filtered=records.filter(r=>[r.panelist,r.date,r.status].join(" ").toLowerCase().includes(term)&&(status==="All"||r.status===status));document.getElementById("availabilityCount").textContent=`${filtered.length} record${filtered.length===1?"":"s"}`;tableBody.innerHTML=filtered.length?filtered.map(r=>`<tr class="border-t text-sm"><td class="px-5 py-4 font-bold">${r.panelist}</td><td class="px-5 py-4">${formatDate(r.date)}</td><td class="px-5 py-4">${formatTime(r.start)} - ${formatTime(r.end)}</td><td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-bold ${r.status==="Available"?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-600"}">${r.status}</span></td><td class="px-5 py-4"><button type="button" class="edit-availability rounded-md border px-3 py-1.5 text-xs font-bold" data-id="${r.id}">Edit</button> <button type="button" class="delete-availability rounded-md border px-3 py-1.5 text-xs font-bold text-red-600" data-id="${r.id}">Delete</button></td></tr>`).join(""):`<tr><td colspan="5" class="px-5 py-10 text-center text-slate-500">No availability records match.</td></tr>`}
-function setError(input,message){input.classList.toggle("is-invalid",Boolean(message));input.setAttribute("aria-invalid",Boolean(message).toString());const e=document.getElementById(input.id+"Error");if(e)e.textContent=message}
-function validate(){let ok=true;[panelistInput,dateInput,startInput,endInput].forEach(i=>setError(i,""));if(!panelistInput.value){setError(panelistInput,"Select a panelist.");ok=false}if(!dateInput.value){setError(dateInput,"Select a date.");ok=false}if(!startInput.value){setError(startInput,"Enter a start time.");ok=false}if(!endInput.value){setError(endInput,"Enter an end time.");ok=false}else if(startInput.value&&endInput.value<=startInput.value){setError(endInput,"End time must be later than start time.");ok=false}return ok}
-form.addEventListener("submit",e=>{e.preventDefault();if(!validate()){notice.className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700";notice.textContent="Please correct the highlighted fields.";notice.classList.remove("hidden");return}const data={panelist:panelistInput.value,date:dateInput.value,start:startInput.value,end:endInput.value,status:statusInput.value};if(editingId){const i=records.findIndex(r=>r.id===editingId);records[i]={...records[i],...data}}else records.unshift({id:Math.max(...records.map(r=>r.id))+1,...data});form.reset();editingId=null;notice.className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700";notice.textContent="Availability saved successfully.";notice.classList.remove("hidden");render()});
-tableBody.addEventListener("click",e=>{const edit=e.target.closest(".edit-availability"),del=e.target.closest(".delete-availability");if(edit){const r=records.find(r=>r.id===Number(edit.dataset.id));editingId=r.id;panelistInput.value=r.panelist;dateInput.value=r.date;startInput.value=r.start;endInput.value=r.end;statusInput.value=r.status}if(del){records=records.filter(r=>r.id!==Number(del.dataset.id));render()}});
-[panelistInput,dateInput,startInput,endInput].forEach(i=>i.addEventListener("input",()=>setError(i,"")));searchInput.addEventListener("input",render);filterInput.addEventListener("change",render);document.getElementById("currentYear").textContent=new Date().getFullYear();render();
+const panelistInput = document.getElementById("availabilityPanelist");
+const dateInput = document.getElementById("availabilityDate");
+const startInput = document.getElementById("availabilityStart");
+const endInput = document.getElementById("availabilityEnd");
+const form = document.getElementById("availabilityForm");
+const tableBody = document.getElementById("availabilityTableBody");
+const searchInput = document.getElementById("availabilitySearch");
+const notice = document.getElementById("availabilityNotice");
+const panelistField = panelistInput.closest("div");
+let records = [];
+let panelists = [];
+let editingId = null;
+const user = window.CapstoneApi.getUser();
+
+function showNotice(message, isSuccess = false) {
+  notice.className = isSuccess
+    ? "mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+    : "mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700";
+  notice.textContent = message;
+  notice.classList.remove("hidden");
+}
+
+async function loadData() {
+  try {
+    if (user?.role === "coordinator") {
+      [panelists, records] = await Promise.all([
+        window.CapstoneApi.request("/panelists"),
+        window.CapstoneApi.request("/availability"),
+      ]);
+    } else if (user?.role === "panelist" && user.panelistId) {
+      panelists = [{ id: user.panelistId, name: user.name }];
+      records = await window.CapstoneApi.request("/availability");
+      panelistField.classList.add("hidden");
+    } else {
+      throw new Error("Only coordinators and panelists can manage availability.");
+    }
+
+    panelistInput.replaceChildren();
+    panelists.forEach((panelist) =>
+      panelistInput.append(new Option(panelist.name, panelist.id))
+    );
+    if (user.role === "panelist") {
+      panelistInput.value = String(user.panelistId);
+    }
+    render();
+  } catch (error) {
+    showNotice(error.message);
+  }
+}
+
+function formatDate(value) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(`${value}T00:00:00`));
+}
+
+function formatTime(value) {
+  const [hour, minute] = value.split(":").map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
+}
+
+function render() {
+  const term = searchInput.value.trim().toLowerCase();
+  const filtered = records.filter((record) => {
+    const panelist = panelists.find((item) => item.id === record.panelistId);
+    return !term || [panelist?.name, record.date].join(" ").toLowerCase().includes(term);
+  });
+
+  document.getElementById("availabilityCount").textContent =
+    `${filtered.length} record${filtered.length === 1 ? "" : "s"}`;
+  tableBody.innerHTML = filtered.length
+    ? filtered.map((record) => {
+        const panelist = panelists.find((item) => item.id === record.panelistId);
+        return `<tr class="border-t text-sm">
+          <td class="px-5 py-4 font-bold">${panelist?.name || `Panelist ${record.panelistId}`}</td>
+          <td class="px-5 py-4">${formatDate(record.date)}</td>
+          <td class="px-5 py-4">${formatTime(record.startTime)} - ${formatTime(record.endTime)}</td>
+          <td class="px-5 py-4"><span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">Available</span></td>
+          <td class="px-5 py-4">
+            <button type="button" class="edit-availability rounded-md border px-3 py-1.5 text-xs font-bold" data-id="${record.id}">Edit</button>
+            <button type="button" class="delete-availability rounded-md border px-3 py-1.5 text-xs font-bold text-red-600" data-id="${record.id}">Delete</button>
+          </td>
+        </tr>`;
+      }).join("")
+    : '<tr><td colspan="5" class="px-5 py-10 text-center text-slate-500">No availability records match.</td></tr>';
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!panelistInput.value || !dateInput.value || !startInput.value ||
+      !endInput.value || endInput.value <= startInput.value) {
+    showNotice("Complete all fields and ensure end time is later than start time.");
+    return;
+  }
+
+  const body = JSON.stringify({
+    panelistId: Number(panelistInput.value),
+    date: dateInput.value,
+    startTime: startInput.value,
+    endTime: endInput.value,
+  });
+
+  try {
+    if (editingId) {
+      await window.CapstoneApi.request(`/availability/${editingId}`, { method: "PUT", body });
+    } else {
+      await window.CapstoneApi.request("/availability", { method: "POST", body });
+    }
+    form.reset();
+    editingId = null;
+    await loadData();
+    showNotice("Availability saved successfully.", true);
+  } catch (error) {
+    showNotice(error.message);
+  }
+});
+
+tableBody.addEventListener("click", async (event) => {
+  const edit = event.target.closest(".edit-availability");
+  const remove = event.target.closest(".delete-availability");
+
+  if (edit) {
+    const record = records.find((item) => item.id === Number(edit.dataset.id));
+    editingId = record.id;
+    panelistInput.value = String(record.panelistId);
+    dateInput.value = record.date;
+    startInput.value = record.startTime;
+    endInput.value = record.endTime;
+  }
+
+  if (remove) {
+    try {
+      await window.CapstoneApi.request(`/availability/${remove.dataset.id}`, { method: "DELETE" });
+      await loadData();
+      showNotice("Availability deleted successfully.", true);
+    } catch (error) {
+      showNotice(error.message);
+    }
+  }
+});
+
+searchInput.addEventListener("input", render);
+loadData();

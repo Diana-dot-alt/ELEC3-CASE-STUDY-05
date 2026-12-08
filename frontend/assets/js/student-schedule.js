@@ -1,168 +1,72 @@
-const studentGroups = [
-  { id: 1, groupName: "GreenTech", projectTitle: "Smart Urban Farming", representative: "Juan Dela Cruz" },
-  { id: 2, groupName: "CodeCrafters", projectTitle: "Student Attendance Tracker", representative: "Angela Reyes" },
-  { id: 3, groupName: "HealthWise", projectTitle: "Community Health Monitor", representative: "Nina Garcia" },
-  { id: 4, groupName: "SafeCampus", projectTitle: "Campus Emergency Response", representative: "Oscar Mendoza" }
-];
-
-const publishedSchedules = [
-  {
-    id: 1,
-    groupName: "GreenTech",
-    projectTitle: "Smart Urban Farming",
-    representative: "Juan Dela Cruz",
-    date: "2026-12-15",
-    start: "09:00",
-    end: "10:00",
-    room: "Room 301",
-    panelists: ["Dr. Maria Santos", "Engr. John Reyes"]
-  },
-  {
-    id: 2,
-    groupName: "SafeCampus",
-    projectTitle: "Campus Emergency Response",
-    representative: "Oscar Mendoza",
-    date: "2026-12-16",
-    start: "13:30",
-    end: "14:30",
-    room: "Engineering Lab",
-    panelists: ["Dr. Maria Santos", "Dr. Carlo Dela Cruz"]
-  },
-  {
-    id: 3,
-    groupName: "CodeCrafters",
-    projectTitle: "Student Attendance Tracker",
-    representative: "Angela Reyes",
-    date: "2026-12-19",
-    start: "10:00",
-    end: "11:00",
-    room: "Room 302",
-    panelists: ["Dr. Maria Santos", "Prof. Ana Mendoza"]
-  }
-];
-
-const groupSelect = document.getElementById("studentGroupSelect");
 const tableBody = document.getElementById("studentScheduleTableBody");
 const detailsModal = document.getElementById("studentDetailsModal");
-
-studentGroups.forEach((group) =>
-  groupSelect.append(new Option(group.groupName, group.groupName))
-);
+let sessions = [];
 
 function formatDate(value) {
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric"
-  }).format(new Date(`${value}T00:00:00`));
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" })
+    .format(new Date(`${value}T00:00:00`));
 }
-
 function formatTime(value) {
-  const [hourValue, minute] = value.split(":").map(Number);
-  return `${hourValue % 12 || 12}:${String(minute).padStart(2, "0")} ${
-    hourValue >= 12 ? "PM" : "AM"
-  }`;
+  const [hour, minute] = value.split(":").map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
 }
 
-function renderSchedules() {
-  const selectedGroup = groupSelect.value;
-  const records = publishedSchedules
-    .filter((schedule) =>
-      selectedGroup === "All" ||
-      schedule.groupName === selectedGroup
-    )
-    .sort((first, second) =>
-      `${first.date}${first.start}`.localeCompare(
-        `${second.date}${second.start}`
-      )
-    );
-
-  document.getElementById("studentScheduleCount").textContent =
-    `${records.length} published defense${records.length === 1 ? "" : "s"}`;
-
-  if (records.length === 0) {
-    tableBody.innerHTML = `
-      <tr>
-        <td colspan="5" class="px-5 py-10 text-center text-sm text-slate-500">
-          No published defense schedule is available for this student group.
-        </td>
-      </tr>
-    `;
+async function loadSchedule() {
+  const user = window.CapstoneApi.getUser();
+  if (!user?.studentGroupId) {
+    tableBody.innerHTML = '<tr><td colspan="5" class="px-5 py-10 text-center text-red-600">No linked student group was found. Sign in with a student account.</td></tr>';
     return;
   }
 
-  tableBody.innerHTML = records.map((schedule) => `
-    <tr class="border-t border-slate-100 text-sm text-slate-700">
-      <td class="px-5 py-4">
-        <p class="font-bold text-slate-900">${schedule.groupName}</p>
-        <p class="mt-1 text-xs text-slate-500">${schedule.projectTitle}</p>
-      </td>
-      <td class="px-5 py-4 whitespace-nowrap">
-        <p class="font-bold text-slate-900">${formatDate(schedule.date)}</p>
-        <p class="mt-1 text-xs text-slate-500">${formatTime(schedule.start)} - ${formatTime(schedule.end)}</p>
-      </td>
-      <td class="px-5 py-4 whitespace-nowrap">${schedule.room}</td>
-      <td class="px-5 py-4">${schedule.panelists.join(", ")}</td>
-      <td class="px-5 py-4">
-        <button
-          type="button"
-          class="view-student-schedule rounded-md border border-slate-200 px-3 py-1.5 text-xs font-bold text-navy-700 hover:bg-slate-50"
-          data-id="${schedule.id}"
-        >
-          View
-        </button>
-      </td>
-    </tr>
-  `).join("");
+  try {
+    sessions = await window.CapstoneApi.request(`/groups/${user.studentGroupId}/schedule`);
+    document.getElementById("studentScheduleCount").textContent =
+      `${sessions.length} published defense${sessions.length === 1 ? "" : "s"}`;
+    render();
+  } catch (error) {
+    tableBody.innerHTML = `<tr><td colspan="5" class="px-5 py-10 text-center text-red-600">${error.message}</td></tr>`;
+  }
 }
 
-function openDetails(schedule) {
+function render() {
+  tableBody.innerHTML = sessions.length
+    ? sessions.map((session) => `<tr class="border-t text-sm">
+        <td class="px-5 py-4"><p class="font-bold">${session.studentGroup?.groupName || "Your Group"}</p><p class="text-xs text-slate-500">${session.projectTitle}</p></td>
+        <td class="px-5 py-4"><p class="font-bold">${formatDate(session.defenseDate)}</p><p class="text-xs text-slate-500">${formatTime(session.startTime)} - ${formatTime(session.endTime)}</p></td>
+        <td class="px-5 py-4">${session.room?.name || "Not assigned"}</td>
+        <td class="px-5 py-4">${(session.panelists || []).map((panelist) => panelist.name).join(", ")}</td>
+        <td class="px-5 py-4"><button type="button" class="view-student-schedule rounded-md border px-3 py-1.5 text-xs font-bold" data-id="${session.id}">View</button></td>
+      </tr>`).join("")
+    : '<tr><td colspan="5" class="px-5 py-10 text-center text-slate-500">No published defense schedule is available for your group.</td></tr>';
+}
+
+function openDetails(session) {
   document.getElementById("studentDetailTitle").textContent =
-    `${schedule.groupName} Published Defense`;
+    `${session.studentGroup?.groupName || "Student Group"} Published Defense`;
   document.getElementById("studentDetailDate").textContent =
-    `${formatDate(schedule.date)} | ${formatTime(schedule.start)} - ${formatTime(schedule.end)}`;
-  document.getElementById("studentDetailRoom").textContent = schedule.room;
-  document.getElementById("studentDetailProject").textContent =
-    schedule.projectTitle;
+    `${formatDate(session.defenseDate)} | ${formatTime(session.startTime)} - ${formatTime(session.endTime)}`;
+  document.getElementById("studentDetailRoom").textContent =
+    session.room?.name || "Not assigned";
+  document.getElementById("studentDetailProject").textContent = session.projectTitle;
   document.getElementById("studentDetailRepresentative").textContent =
-    schedule.representative;
+    session.studentGroup?.representativeName || "Not provided";
   document.getElementById("studentDetailPanelists").textContent =
-    schedule.panelists.join(", ");
+    (session.panelists || []).map((panelist) => panelist.name).join(", ");
   detailsModal.classList.remove("is-hidden");
 }
 
-groupSelect.addEventListener("change", renderSchedules);
 tableBody.addEventListener("click", (event) => {
-  const viewButton = event.target.closest(".view-student-schedule");
-  if (viewButton) {
-    const schedule = publishedSchedules.find(
-      (item) => item.id === Number(viewButton.dataset.id)
-    );
-    openDetails(schedule);
+  const button = event.target.closest(".view-student-schedule");
+  if (button) {
+    const session = sessions.find((item) => item.id === Number(button.dataset.id));
+    if (session) openDetails(session);
   }
 });
-
-document
-  .getElementById("closeStudentDetails")
-  .addEventListener("click", () => detailsModal.classList.add("is-hidden"));
+document.getElementById("closeStudentDetails").addEventListener("click", () =>
+  detailsModal.classList.add("is-hidden")
+);
 detailsModal.addEventListener("click", (event) => {
-  if (event.target === detailsModal) {
-    detailsModal.classList.add("is-hidden");
-  }
+  if (event.target === detailsModal) detailsModal.classList.add("is-hidden");
 });
 
-const menuButton = document.getElementById("menuButton");
-const sidebar = document.getElementById("dashboardSidebar");
-const overlay = document.getElementById("dashboardOverlay");
-if (menuButton && sidebar && overlay) {
-  menuButton.addEventListener("click", () => {
-    sidebar.classList.add("is-open");
-    overlay.classList.add("is-visible");
-  });
-  overlay.addEventListener("click", () => {
-    sidebar.classList.remove("is-open");
-    overlay.classList.remove("is-visible");
-  });
-}
-
-renderSchedules();
+loadSchedule();

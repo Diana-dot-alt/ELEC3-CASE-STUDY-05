@@ -1,277 +1,120 @@
-const studentGroups = [
-  {
-    id: 1,
-    groupName: "GreenTech",
-    projectTitle: "Smart Urban Farming",
-    representative: "Juan Dela Cruz",
-    members: ["Juan Dela Cruz", "Maria Lopez", "Pedro Ramos"],
-    status: "Active"
-  },
-  {
-    id: 2,
-    groupName: "CodeCrafters",
-    projectTitle: "Student Attendance Tracker",
-    representative: "Angela Reyes",
-    members: ["Angela Reyes", "Mark Santos"],
-    status: "Active"
-  },
-  {
-    id: 3,
-    groupName: "HealthWise",
-    projectTitle: "Community Health Monitor",
-    representative: "Nina Garcia",
-    members: ["Nina Garcia", "Leo Torres", "Irene Flores"],
-    status: "Active"
-  },
-  {
-    id: 4,
-    groupName: "SafeCampus",
-    projectTitle: "Campus Emergency Response",
-    representative: "Oscar Mendoza",
-    members: ["Oscar Mendoza", "Ella Cruz"],
-    status: "Inactive"
-  }
-];
-
-const tableBody = window.document.getElementById("studentTableBody");
-const searchInput = window.document.getElementById("studentSearch");
-const statusFilter = window.document.getElementById("studentStatusFilter");
-const modal = window.document.getElementById("studentModal");
-const form = window.document.getElementById("studentForm");
-const modalTitle = window.document.getElementById("studentModalTitle");
-const groupNameInput = window.document.getElementById("groupName");
-const projectTitleInput = window.document.getElementById("projectTitle");
-const representativeInput = window.document.getElementById("representative");
-const membersInput = window.document.getElementById("groupMembers");
-const statusInput = window.document.getElementById("groupStatus");
-const formNotice = window.document.getElementById("studentFormNotice");
+const tableBody = document.getElementById("studentTableBody");
+const searchInput = document.getElementById("studentSearch");
+const statusFilter = document.getElementById("studentStatusFilter");
+const modal = document.getElementById("studentModal");
+const form = document.getElementById("studentForm");
+const groupNameInput = document.getElementById("groupName");
+const projectTitleInput = document.getElementById("projectTitle");
+const representativeInput = document.getElementById("representative");
+const representativeEmailInput = document.getElementById("representativeEmail");
+const membersInput = document.getElementById("groupMembers");
+const statusInput = document.getElementById("groupStatus");
+let groups = [];
 let editingId = null;
 
-function renderStudentGroups() {
-  const searchTerm = searchInput.value.trim().toLowerCase();
-  const statusTerm = statusFilter.value;
-  const records = studentGroups.filter((group) => {
-    const matchesSearch = [
-      group.groupName,
-      group.projectTitle,
-      group.representative,
-      ...group.members
-    ].join(" ").toLowerCase().includes(searchTerm);
-    const matchesStatus =
-      statusTerm === "All" || group.status === statusTerm;
-    return matchesSearch && matchesStatus;
-  });
+function showNotice(message, isSuccess = false) {
+  const notice = document.getElementById("studentPageNotice");
+  notice.className = isSuccess
+    ? "mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+    : "mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700";
+  notice.textContent = message;
+  notice.classList.remove("hidden");
+}
 
-  const count = window.document.getElementById("studentCount");
-  count.textContent =
+async function loadGroups() {
+  try {
+    groups = await window.CapstoneApi.request("/groups");
+    renderGroups();
+  } catch (error) {
+    showNotice(error.message);
+  }
+}
+
+function renderGroups() {
+  const term = searchInput.value.trim().toLowerCase();
+  const status = statusFilter.value.toLowerCase();
+  const records = groups.filter((group) =>
+    (!term || [group.groupName, group.projectTitle, group.representativeName, ...(group.members || [])].join(" ").toLowerCase().includes(term)) &&
+    (status === "all" || group.status === status)
+  );
+
+  document.getElementById("studentCount").textContent =
     `${records.length} student group${records.length === 1 ? "" : "s"}`;
-
-  if (records.length === 0) {
-    tableBody.innerHTML = `
-      <tr>
-        <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-500">
-          No student groups match the selected search.
-        </td>
+  tableBody.innerHTML = records.length
+    ? records.map((group) => `
+      <tr class="border-t border-slate-100 text-sm text-slate-700">
+        <td class="px-5 py-4 font-bold text-slate-900">${group.groupName}</td>
+        <td class="px-5 py-4">${group.projectTitle}</td>
+        <td class="px-5 py-4">${group.representativeName}</td>
+        <td class="px-5 py-4">${(group.members || []).join(", ")}</td>
+        <td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-bold ${group.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}">${group.status === "active" ? "Active" : "Inactive"}</span></td>
+        <td class="px-5 py-4"><button type="button" class="edit-student rounded-md border px-3 py-1.5 text-xs font-bold" data-id="${group.id}">Edit</button></td>
       </tr>
-    `;
-    return;
-  }
-
-  tableBody.innerHTML = records.map((group) => `
-    <tr class="border-t border-slate-100 text-sm text-slate-700">
-      <td class="px-5 py-4 font-bold text-slate-900">${group.groupName}</td>
-      <td class="px-5 py-4">${group.projectTitle}</td>
-      <td class="px-5 py-4 whitespace-nowrap">${group.representative}</td>
-      <td class="px-5 py-4">${group.members.join(", ")}</td>
-      <td class="px-5 py-4">
-        <span class="rounded-full px-2.5 py-1 text-xs font-bold ${
-          group.status === "Active"
-            ? "bg-emerald-50 text-emerald-700"
-            : "bg-slate-100 text-slate-600"
-        }">${group.status}</span>
-      </td>
-      <td class="px-5 py-4">
-        <button
-          type="button"
-          class="edit-student rounded-md border border-slate-200 px-3 py-1.5 text-xs font-bold text-navy-700 hover:bg-slate-50"
-          data-id="${group.id}"
-        >
-          Edit
-        </button>
-      </td>
-    </tr>
-  `).join("");
-}
-
-function setFieldError(input, message) {
-  input.classList.toggle("is-invalid", Boolean(message));
-  input.setAttribute("aria-invalid", Boolean(message).toString());
-  const error = window.document.getElementById(`${input.id}Error`);
-  if (error) {
-    error.textContent = message;
-  }
-}
-
-function validateForm() {
-  let isValid = true;
-  [
-    groupNameInput,
-    projectTitleInput,
-    representativeInput,
-    membersInput
-  ].forEach((input) => setFieldError(input, ""));
-
-  const name = groupNameInput.value.trim();
-  if (!name) {
-    setFieldError(groupNameInput, "Group name is required.");
-    isValid = false;
-  } else if (studentGroups.some((group) =>
-    group.groupName.toLowerCase() === name.toLowerCase() &&
-    group.id !== editingId
-  )) {
-    setFieldError(groupNameInput, "A student group with this name already exists.");
-    isValid = false;
-  }
-
-  if (!projectTitleInput.value.trim()) {
-    setFieldError(projectTitleInput, "Project title is required.");
-    isValid = false;
-  }
-  if (!representativeInput.value.trim()) {
-    setFieldError(representativeInput, "Representative is required.");
-    isValid = false;
-  }
-  if (!membersInput.value.trim()) {
-    setFieldError(membersInput, "Enter at least one group member.");
-    isValid = false;
-  }
-
-  return isValid;
+    `).join("")
+    : '<tr><td colspan="6" class="px-5 py-10 text-center text-slate-500">No student groups match the selected search.</td></tr>';
 }
 
 function openModal(group = null) {
   form.reset();
-  [
-    groupNameInput,
-    projectTitleInput,
-    representativeInput,
-    membersInput
-  ].forEach((input) => setFieldError(input, ""));
-  formNotice.classList.add("hidden");
-
+  editingId = group ? group.id : null;
+  document.getElementById("studentModalTitle").textContent = group ? "Edit Student Group" : "Add Student Group";
   if (group) {
-    editingId = group.id;
-    modalTitle.textContent = "Edit Student Group";
     groupNameInput.value = group.groupName;
     projectTitleInput.value = group.projectTitle;
-    representativeInput.value = group.representative;
-    membersInput.value = group.members.join(", ");
-    statusInput.value = group.status;
-  } else {
-    editingId = null;
-    modalTitle.textContent = "Add Student Group";
+    representativeInput.value = group.representativeName;
+    representativeEmailInput.value = group.representativeEmail;
+    membersInput.value = (group.members || []).join(", ");
+    statusInput.value = group.status === "active" ? "Active" : "Inactive";
   }
-
   modal.classList.remove("is-hidden");
-  groupNameInput.focus();
 }
 
-function closeModal() {
-  modal.classList.add("is-hidden");
-  editingId = null;
-}
+document.getElementById("addStudentButton").addEventListener("click", () => openModal());
+document.getElementById("closeStudentModal").addEventListener("click", () => modal.classList.add("is-hidden"));
+document.getElementById("cancelStudentModal").addEventListener("click", () => modal.classList.add("is-hidden"));
 
-window.document
-  .getElementById("addStudentButton")
-  .addEventListener("click", () => openModal());
-window.document
-  .getElementById("closeStudentModal")
-  .addEventListener("click", closeModal);
-window.document
-  .getElementById("cancelStudentModal")
-  .addEventListener("click", closeModal);
-
-modal.addEventListener("click", (event) => {
-  if (event.target === modal) {
-    closeModal();
-  }
-});
-
-form.addEventListener("submit", (event) => {
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!validateForm()) {
-    formNotice.className =
-      "mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700";
-    formNotice.textContent = "Please correct the highlighted fields.";
-    formNotice.classList.remove("hidden");
+  const members = membersInput.value.split(",").map((member) => member.trim()).filter(Boolean);
+  if (!groupNameInput.value.trim() || !projectTitleInput.value.trim() ||
+      !representativeInput.value.trim() || !representativeEmailInput.value.trim() ||
+      members.length === 0) {
+    showNotice("Complete all required fields and add at least one member.");
+    return;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(representativeEmailInput.value.trim())) {
+    showNotice("Enter a valid representative email address.");
     return;
   }
 
-  const data = {
+  const body = JSON.stringify({
     groupName: groupNameInput.value.trim(),
     projectTitle: projectTitleInput.value.trim(),
-    representative: representativeInput.value.trim(),
-    members: membersInput.value
-      .split(",")
-      .map((member) => member.trim())
-      .filter(Boolean),
-    status: statusInput.value
-  };
-  const wasEditing = Boolean(editingId);
+    representativeName: representativeInput.value.trim(),
+    representativeEmail: representativeEmailInput.value.trim(),
+    members,
+    status: statusInput.value.toLowerCase(),
+  });
 
-  if (wasEditing) {
-    const index = studentGroups.findIndex((group) => group.id === editingId);
-    studentGroups[index] = { ...studentGroups[index], ...data };
-  } else {
-    studentGroups.unshift({
-      id: Math.max(...studentGroups.map((group) => group.id)) + 1,
-      ...data
-    });
+  try {
+    if (editingId) {
+      await window.CapstoneApi.request(`/groups/${editingId}`, { method: "PUT", body });
+    } else {
+      await window.CapstoneApi.request("/groups", { method: "POST", body });
+    }
+    modal.classList.add("is-hidden");
+    showNotice(editingId ? "Student group updated successfully." : "Student group added successfully.", true);
+    await loadGroups();
+  } catch (error) {
+    showNotice(error.message);
   }
-
-  closeModal();
-  renderStudentGroups();
-
-  const pageNotice = window.document.getElementById("studentPageNotice");
-  pageNotice.className =
-    "mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700";
-  pageNotice.textContent = wasEditing
-    ? "Student group updated successfully."
-    : "Student group added successfully.";
-  pageNotice.classList.remove("hidden");
 });
 
 tableBody.addEventListener("click", (event) => {
-  const editButton = event.target.closest(".edit-student");
-  if (editButton) {
-    const group = studentGroups.find(
-      (item) => item.id === Number(editButton.dataset.id)
-    );
-    openModal(group);
-  }
+  const edit = event.target.closest(".edit-student");
+  if (edit) openModal(groups.find((group) => group.id === Number(edit.dataset.id)));
 });
 
-[groupNameInput, projectTitleInput, representativeInput, membersInput].forEach(
-  (input) => input.addEventListener("input", () => setFieldError(input, ""))
-);
-
-searchInput.addEventListener("input", renderStudentGroups);
-statusFilter.addEventListener("change", renderStudentGroups);
-
-const menuButton = window.document.getElementById("menuButton");
-const sidebar = window.document.getElementById("dashboardSidebar");
-const overlay = window.document.getElementById("dashboardOverlay");
-if (menuButton && sidebar && overlay) {
-  menuButton.addEventListener("click", () => {
-    sidebar.classList.add("is-open");
-    overlay.classList.add("is-visible");
-    menuButton.setAttribute("aria-expanded", "true");
-  });
-  overlay.addEventListener("click", () => {
-    sidebar.classList.remove("is-open");
-    overlay.classList.remove("is-visible");
-    menuButton.setAttribute("aria-expanded", "false");
-  });
-}
-
-renderStudentGroups();
+searchInput.addEventListener("input", renderGroups);
+statusFilter.addEventListener("change", renderGroups);
+loadGroups();
