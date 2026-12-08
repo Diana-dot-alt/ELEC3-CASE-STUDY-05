@@ -91,3 +91,342 @@ html, body { margin: 0; min-height: 100%; }
     border: 1px solid #94a3b8;
   }
 }
+
+
+/* -------------------------------------------------------
+   Refined form experience inspired by IPT-Form-Project
+   Soft neumorphic surfaces, grouped fields, clear focus
+   ------------------------------------------------------- */
+:root {
+  --form-surface: #e9edf2;
+  --form-raised: #f4f6f9;
+  --form-shadow: #c8ced7;
+  --form-ink: #20364f;
+  --form-muted: #64748b;
+  --form-accent: #315b7d;
+}
+.management-modal {
+  padding: 22px;
+  background: rgba(15, 29, 46, .62);
+  backdrop-filter: blur(5px);
+}
+.management-modal-panel {
+  width: min(720px, 100%);
+  max-height: min(90vh, 900px);
+  border: 1px solid rgba(255,255,255,.75);
+  border-radius: 24px;
+  background: var(--form-surface);
+  box-shadow: 18px 18px 48px rgba(9, 24, 42, .20),
+              -8px -8px 28px rgba(255,255,255,.55);
+}
+.management-modal-panel > div:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  align-items: center;
+  padding: 22px 26px !important;
+  border-bottom: 1px solid rgba(148,163,184,.28) !important;
+  background: rgba(233,237,242,.96);
+  backdrop-filter: blur(10px);
+}
+.management-modal-panel h2 {
+  color: var(--form-ink);
+  font-size: 20px;
+  letter-spacing: -.02em;
+}
+.management-modal-panel > div:first-child button {
+  border: 1px solid #d5dce5;
+  border-radius: 11px;
+  padding: 8px 13px;
+  color: #52657a;
+  font-size: 13px;
+  font-weight: 700;
+  background: #edf1f5;
+  box-shadow: 4px 4px 9px #cbd1d9, -4px -4px 9px #fff;
+}
+.management-modal-panel form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px 18px;
+  padding: 24px 26px 26px !important;
+}
+.management-modal-panel form > div {
+  min-width: 0;
+  margin: 0 !important;
+}
+.management-modal-panel form > #studentFormNotice,
+.management-modal-panel form > #panelistFormNotice,
+.management-modal-panel form > #roomFormNotice,
+.management-modal-panel form > #scheduleFormNotice,
+.management-modal-panel form > #availabilityFormNotice,
+.management-modal-panel form > .form-notice {
+  grid-column: 1 / -1;
+}
+.management-modal-panel form > div:has(textarea),
+.management-modal-panel form > div:has(#groupMembers),
+.management-modal-panel form > div:has(#projectTitle) {
+  grid-column: 1 / -1;
+}
+.management-modal-panel form label {
+  display: block;
+  margin: 0 0 8px;
+  color: #43566b;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+.management-modal-panel .management-input,
+.management-modal-panel .management-select,
+.management-modal-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.management-modal-panel select,
+.management-modal-panel textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 47px;
+  border: 1px solid #d2d9e2;
+  border-radius: 12px;
+  padding: 11px 14px;
+  color: #25384d;
+  background: #e9edf2;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  box-shadow: inset 4px 4px 8px #cbd1d9,
+              inset -4px -4px 8px #fff;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.management-modal-panel textarea {
+  min-height: 104px;
+  resize: vertical;
+  padding-top: 13px;
+}
+.management-modal-panel .management-input:focus,
+.management-modal-panel .management-select:focus,
+.management-modal-panel input:focus,
+.management-modal-panel select:focus,
+.management-modal-panel textarea:focus {
+  border-color: #7292ad;
+  background: #f0f3f7;
+  box-shadow: inset 2px 2px 5px #cbd1d9,
+              inset -2px -2px 5px #fff,
+              0 0 0 4px rgba(49,91,125,.12);
+}
+.management-modal-panel input::placeholder,
+.management-modal-panel textarea::placeholder {
+  color: #91a0af;
+}
+.management-modal-panel .is-invalid {
+  border-color: #dc6b6b !important;
+  box-shadow: 0 0 0 3px rgba(220,107,107,.12) !important;
+}
+.management-modal-panel form p {
+  min-height: 15px;
+  margin-top: 5px;
+  font-size: 11px;
+}
+.management-modal-panel form > div:has(select) select {
+  width: 100%;
+}
+.management-modal-panel form > div:last-child {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 5px !important;
+  padding-top: 18px;
+  border-top: 1px solid rgba(148,163,184,.30);
+}
+.management-modal-panel form button[type="submit"],
+.management-modal-panel form button[type="button"] {
+  min-height: 42px;
+  border-radius: 11px;
+  padding: 0 19px;
+  font-size: 13px;
+  font-weight: 750;
+  transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.management-modal-panel form button[type="submit"] {
+  border: 1px solid #244765;
+  color: #fff;
+  background: linear-gradient(135deg, #315b7d, #203f5c);
+  box-shadow: 5px 5px 12px rgba(35,63,88,.22);
+}
+.management-modal-panel form button[type="submit"]:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, #3b6b91, #284d6d);
+}
+.management-modal-panel form button[type="button"] {
+  border: 1px solid #d0d8e1;
+  color: #52657a;
+  background: #edf1f5;
+  box-shadow: 4px 4px 9px #cbd1d9, -4px -4px 9px #fff;
+}
+.management-modal-panel form button[type="button"]:hover {
+  background: #e4eaf0;
+}
+.management-modal-panel form .hidden {
+  display: none !important;
+}
+@media (max-width: 620px) {
+  .management-modal { padding: 10px; align-items: flex-end; }
+  .management-modal-panel {
+    max-height: 94vh;
+    border-radius: 22px 22px 14px 14px;
+  }
+  .management-modal-panel > div:first-child { padding: 17px 18px !important; }
+  .management-modal-panel form {
+    grid-template-columns: 1fr;
+    gap: 13px;
+    padding: 19px 18px 22px !important;
+  }
+  .management-modal-panel form > div { grid-column: 1 / -1; }
+  .management-modal-panel form > div:last-child {
+    position: sticky;
+    bottom: -22px;
+    padding: 15px 0 4px;
+    background: var(--form-surface);
+  }
+}
+
+/* =======================================================
+   COMPLETE SYSTEM VISUAL REFRESH
+   Unified visual language across login, dashboards, lists,
+   tables, forms, modals and responsive navigation.
+   Existing HTML IDs, JS hooks and API behavior are preserved.
+   ======================================================= */
+:root {
+  --app-bg: #edf1f5;
+  --app-panel: #f4f6f8;
+  --app-white: #ffffff;
+  --app-navy: #10243d;
+  --app-navy-2: #193653;
+  --app-blue: #315b7d;
+  --app-ink: #203247;
+  --app-muted: #718096;
+  --app-line: #dce3ea;
+  --app-shadow: 0 14px 34px rgba(16,36,61,.07);
+}
+html { scroll-behavior: smooth; }
+body { background: var(--app-bg); color: var(--app-ink); }
+button, input, select, textarea { font-family: inherit; }
+button { cursor: pointer; }
+
+/* Login */
+body:has(#loginForm) { background: #eef2f6; }
+body:has(#loginForm) main > section:first-child {
+  background: linear-gradient(145deg, #10243d 0%, #193957 55%, #244b6d 100%);
+}
+body:has(#loginForm) main > section:last-child { background: #eef2f6; }
+body:has(#loginForm) main > section:last-child > div > div:nth-child(2) {
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 26px;
+  box-shadow: 18px 18px 45px rgba(20,42,66,.09), -8px -8px 24px rgba(255,255,255,.8);
+}
+body:has(#loginForm) #loginForm .form-input {
+  height: 54px; border-radius: 13px; border-color: #d5dee7;
+  background: #f6f8fa; box-shadow: inset 3px 3px 7px #e1e6eb, inset -3px -3px 7px #fff;
+}
+body:has(#loginForm) #loginForm .form-input:focus {
+  background: #fff; border-color: #6d8ca8; box-shadow: 0 0 0 4px rgba(49,91,125,.12);
+}
+body:has(#loginForm) #loginForm button[type=submit] {
+  height: 54px; border-radius: 13px; background: linear-gradient(135deg,#193957,#10243d);
+  box-shadow: 0 8px 18px rgba(16,36,61,.18); transition: transform .18s ease, box-shadow .18s ease;
+}
+body:has(#loginForm) #loginForm button[type=submit]:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(16,36,61,.22); }
+
+/* Sidebar and page shell */
+.dashboard-sidebar {
+  background: linear-gradient(180deg,#10243d 0%,#142d49 58%,#193957 100%) !important;
+  padding: 24px 17px !important; box-shadow: 12px 0 30px rgba(16,36,61,.10);
+}
+.dashboard-sidebar > div:first-child, .dashboard-sidebar > p:first-child {
+  padding: 10px 9px 20px; border-bottom: 1px solid rgba(255,255,255,.12);
+}
+.dashboard-sidebar nav { margin-top: 24px !important; display: grid; gap: 6px; }
+.sidebar-link { min-height: 46px; border-radius: 12px; padding: 0 14px; color: #c5d2df; transition: .18s ease; }
+.sidebar-link:hover { background: rgba(255,255,255,.10); transform: translateX(2px); }
+.sidebar-link.is-active { background: #f3f6f9; color: #10243d; box-shadow: 0 5px 14px rgba(0,0,0,.12); }
+.dashboard-main { background: var(--app-bg); }
+.dashboard-main > header {
+  border-color: #e0e6ed !important; background: rgba(255,255,255,.92) !important;
+  box-shadow: 0 5px 18px rgba(16,36,61,.035); backdrop-filter: blur(12px);
+}
+.dashboard-main > header h1 { letter-spacing: -.025em; }
+.dashboard-main > header a, #menuButton {
+  border: 1px solid #dce3ea; border-radius: 10px; padding: 9px 14px;
+  color: #40566d; background: #f6f8fa; transition: .18s ease;
+}
+.dashboard-main > header a:hover, #menuButton:hover { background: #e9eff4; color: var(--app-navy); }
+.dashboard-main > div.mx-auto { padding-top: 30px !important; padding-bottom: 34px !important; }
+.dashboard-main h2 { letter-spacing: -.02em; }
+
+/* Cards and content surfaces */
+.summary-card, .dashboard-main section.overflow-hidden, .dashboard-main section.rounded-xl,
+.dashboard-main section.rounded-2xl, .dashboard-main article {
+  border: 1px solid #e0e6ec !important; border-radius: 17px !important;
+  background: #fff; box-shadow: var(--app-shadow); 
+}
+.summary-card { position: relative; overflow: hidden; padding: 22px !important; }
+.summary-card:before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: #7893ad; }
+.summary-card p:last-child { letter-spacing: -.035em; }
+
+/* Tables */
+table { border-collapse: separate; border-spacing: 0; }
+thead th { background: #f1f4f7 !important; color: #607286 !important; font-size: 11px !important; font-weight: 800 !important; letter-spacing: .07em; }
+thead th:first-child { border-top-left-radius: 7px; }
+thead th:last-child { border-top-right-radius: 7px; }
+tbody tr { transition: background .15s ease; }
+tbody tr:hover { background: #f7f9fb; }
+tbody td { border-top: 1px solid #edf0f3; color: #3c5065; font-size: 13px; }
+.dashboard-table, .student-table, .panelist-table, .availability-table, .room-table, .schedule-table, .conflict-table { background: #fff; }
+
+/* Inputs and controls outside modals */
+.management-input, .management-select, .form-input {
+  border: 1px solid #d5dee7; border-radius: 11px; background: #f8fafb;
+  color: #263b50; transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.management-input:focus, .management-select:focus, .form-input:focus {
+  border-color: #7895ae; background: #fff; box-shadow: 0 0 0 4px rgba(49,91,125,.10);
+}
+input[type=checkbox], input[type=radio] { accent-color: #244866; }
+
+/* Buttons: preserve semantic intent and existing JS selectors */
+button[class*="bg-navy"], button[type=submit], .dashboard-main button[class*="bg-"] {
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+button[class*="bg-navy"]:hover, button[type=submit]:hover, .dashboard-main button[class*="bg-"]:hover {
+  filter: brightness(1.07); box-shadow: 0 7px 16px rgba(16,36,61,.14);
+}
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgba(74,117,153,.28); outline-offset: 2px;
+}
+.status-badge { padding: 5px 10px; letter-spacing: .01em; }
+
+/* Modal form surfaces */
+.management-modal-panel { border: 1px solid rgba(255,255,255,.85); }
+.management-modal-panel form { align-items: start; }
+.management-modal-panel form > div:last-child { position: sticky; bottom: -26px; }
+.management-modal-panel form button[type=submit] { min-width: 145px; }
+
+/* Other page-specific surfaces */
+.conflict-warning, .conflict-safe { border-radius: 12px; padding: 14px 16px; }
+footer { color: #8a98a8 !important; }
+
+@media (min-width: 1024px) {
+  .dashboard-sidebar { width: 270px; }
+  .dashboard-main { margin-left: 270px; }
+}
+@media (max-width: 1023px) {
+  .dashboard-sidebar { width: min(290px, 86vw); }
+}
+@media (max-width: 640px) {
+  body:has(#loginForm) main > section:last-child { padding: 24px 16px; }
+  body:has(#loginForm) main > section:last-child > div > div:nth-child(2) { border-radius: 20px; padding: 24px !important; }
+  .dashboard-main > div.mx-auto { padding: 20px 14px !important; }
+  .dashboard-main section.overflow-hidden, .dashboard-main section.rounded-xl { border-radius: 13px !important; }
+  .summary-card { padding: 17px !important; }
+  .management-modal-panel form { grid-template-columns: 1fr; }
+}
