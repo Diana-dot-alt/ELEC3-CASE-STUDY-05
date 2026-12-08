@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Room Management | Capstone Defense Scheduling System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              navy: { 700: "#1e3a5f", 800: "#172f4f", 900: "#10243d" }
+            },
+            fontFamily: { sans: ["Inter", "Segoe UI", "Arial", "sans-serif"] }
+          }
+        }
+      };
+    </script>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <script src="../assets/js/rooms.js" defer></script>
+  </head>
+  <body class="bg-slate-100 text-slate-800">
+    <div class="dashboard-shell">
+      <div id="dashboardOverlay" class="dashboard-overlay" aria-hidden="true"></div>
+      <aside
+        id="dashboardSidebar"
+        class="dashboard-sidebar flex flex-col bg-navy-900 px-4 py-5 text-white"
+        aria-label="Main navigation"
+      >
+        <p class="text-sm font-bold">Defense System</p>
+        <nav class="mt-8 space-y-1">
+          <a class="sidebar-link" href="dashboard.html">Dashboard</a>
+          <a class="sidebar-link" href="panelists.html">Panelists</a>
+          <a class="sidebar-link" href="availability.html">Availability</a>
+          <a class="sidebar-link" href="students.html">Student Groups</a>
+          <a class="sidebar-link is-active" href="rooms.html" aria-current="page">Rooms</a>
+          <a class="sidebar-link" href="schedules.html">Defense Schedules</a>
+        </nav>
+      </aside>
+
+      <main class="dashboard-main">
+        <header class="sticky top-0 z-20 border-b bg-white px-4 py-3 sm:px-6">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <button
+                id="menuButton"
+                type="button"
+                class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 lg:hidden"
+                aria-label="Open navigation"
+                aria-controls="dashboardSidebar"
+                aria-expanded="false"
+              >
+                Menu
+              </button>
+              <h1 class="text-lg font-bold text-navy-900 sm:text-xl">Room Management</h1>
+            </div>
+            <a href="../login.html" class="text-sm font-bold">Sign out</a>
+          </div>
+        </header>
+
+        <div class="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <section class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 class="text-xl font-bold text-navy-900">Defense Rooms</h2>
+              <p id="roomCount" class="text-sm text-slate-500"></p>
+            </div>
+            <button
+              id="addRoomButton"
+              type="button"
+              class="h-11 rounded-lg bg-navy-900 px-4 text-sm font-bold text-white hover:bg-navy-800"
+            >
+              Add Room
+            </button>
+          </section>
+
+          <div
+            id="roomPageNotice"
+            class="mb-4 hidden rounded-lg px-4 py-3 text-sm"
+            role="status"
+          ></div>
+
+          <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+              <label class="block sm:w-80">
+                <span class="sr-only">Search rooms</span>
+                <input
+                  id="roomSearch"
+                  type="search"
+                  class="management-input"
+                  placeholder="Search room name or capacity..."
+                />
+              </label>
+              <label class="flex items-center gap-2 text-sm text-slate-600">
+                Status
+                <select id="roomStatusFilter" class="management-select">
+                  <option value="All">All</option>
+                  <option value="Active">Active</option>
+                  <option value="Unavailable">Unavailable</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="room-table w-full border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
+                    <th class="px-5 py-3">Room Name</th>
+                    <th class="px-5 py-3">Capacity</th>
+                    <th class="px-5 py-3">Status</th>
+                    <th class="px-5 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="roomTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div
+      id="roomModal"
+      class="management-modal is-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="roomModalTitle"
+    >
+      <div class="management-modal-panel">
+        <div class="flex items-center justify-between border-b border-slate-200 px-6 py-5">
+          <h2 id="roomModalTitle" class="text-lg font-bold text-navy-900">Add Room</h2>
+          <button
+            id="closeRoomModal"
+            type="button"
+            class="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100"
+          >
+            Close
+          </button>
+        </div>
+        <form id="roomForm" novalidate class="px-6 py-5">
+          <div id="roomFormNotice" class="hidden" role="status"></div>
+          <div class="mb-4">
+            <label class="mb-2 block text-sm font-semibold" for="roomName">Room Name</label>
+            <input
+              id="roomName"
+              type="text"
+              class="management-input"
+              placeholder="Enter room name"
+            />
+            <p id="roomNameError" class="mt-1 min-h-[18px] text-xs text-red-600"></p>
+          </div>
+          <div class="mb-4">
+            <label class="mb-2 block text-sm font-semibold" for="roomCapacity">Room Capacity</label>
+            <input
+              id="roomCapacity"
+              type="number"
+              min="1"
+              class="management-input"
+              placeholder="Enter maximum capacity"
+            />
+            <p id="roomCapacityError" class="mt-1 min-h-[18px] text-xs text-red-600"></p>
+          </div>
+          <div class="mb-6">
+            <label class="mb-2 block text-sm font-semibold" for="roomStatus">Room Status</label>
+            <select id="roomStatus" class="management-select w-full">
+              <option value="Active">Active</option>
+              <option value="Unavailable">Unavailable</option>
+            </select>
+          </div>
+          <div class="flex justify-end gap-3">
+            <button
+              id="cancelRoomModal"
+              type="button"
+              class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="rounded-lg bg-navy-900 px-4 py-2 text-sm font-bold text-white"
+            >
+              Save Room
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </body>
+</html>

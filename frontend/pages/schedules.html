@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Defense Schedules | Capstone Defense Scheduling System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              navy: { 700: "#1e3a5f", 800: "#172f4f", 900: "#10243d" }
+            },
+            fontFamily: { sans: ["Inter", "Segoe UI", "Arial", "sans-serif"] }
+          }
+        }
+      };
+    </script>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <script src="../assets/js/schedules.js" defer></script>
+  </head>
+  <body class="bg-slate-100 text-slate-800">
+    <div class="dashboard-shell">
+      <div id="dashboardOverlay" class="dashboard-overlay" aria-hidden="true"></div>
+      <aside
+        id="dashboardSidebar"
+        class="dashboard-sidebar flex flex-col bg-navy-900 px-4 py-5 text-white"
+        aria-label="Main navigation"
+      >
+        <p class="text-sm font-bold">Defense System</p>
+        <nav class="mt-8 space-y-1">
+          <a class="sidebar-link" href="dashboard.html">Dashboard</a>
+          <a class="sidebar-link" href="panelists.html">Panelists</a>
+          <a class="sidebar-link" href="availability.html">Availability</a>
+          <a class="sidebar-link" href="students.html">Student Groups</a>
+          <a class="sidebar-link" href="rooms.html">Rooms</a>
+          <a class="sidebar-link is-active" href="schedules.html" aria-current="page">Defense Schedules</a>
+          <a class="sidebar-link" href="conflicts.html">Conflict Detection</a>
+          <a class="sidebar-link" href="publishing.html">Review &amp; Publish</a>
+        </nav>
+      </aside>
+
+      <main class="dashboard-main">
+        <header class="sticky top-0 z-20 border-b bg-white px-4 py-3 sm:px-6">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <button
+                id="menuButton"
+                type="button"
+                class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 lg:hidden"
+                aria-label="Open navigation"
+                aria-controls="dashboardSidebar"
+                aria-expanded="false"
+              >
+                Menu
+              </button>
+              <h1 class="text-lg font-bold text-navy-900 sm:text-xl">Defense Schedule Management</h1>
+            </div>
+            <a href="../login.html" class="text-sm font-bold">Sign out</a>
+          </div>
+        </header>
+
+        <div class="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <section class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 class="text-xl font-bold text-navy-900">Defense Schedules</h2>
+              <p id="scheduleCount" class="text-sm text-slate-500"></p>
+            </div>
+            <button
+              id="addScheduleButton"
+              type="button"
+              class="h-11 rounded-lg bg-navy-900 px-4 text-sm font-bold text-white hover:bg-navy-800"
+            >
+              Create Schedule
+            </button>
+          </section>
+
+          <div
+            id="schedulePageNotice"
+            class="mb-4 hidden rounded-lg px-4 py-3 text-sm"
+            role="status"
+          ></div>
+
+          <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+              <input
+                id="scheduleSearch"
+                type="search"
+                class="management-input sm:w-80"
+                placeholder="Search group, room, panelist, or date..."
+              />
+              <label class="flex items-center gap-2 text-sm text-slate-600">
+                Status
+                <select id="scheduleStatusFilter" class="management-select">
+                  <option value="All">All</option>
+                  <option value="Draft">Draft</option>
+                  <option value="Published">Published</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="schedule-table w-full border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
+                    <th class="px-5 py-3">Date &amp; Time</th>
+                    <th class="px-5 py-3">Group &amp; Project</th>
+                    <th class="px-5 py-3">Room</th>
+                    <th class="px-5 py-3">Panelists</th>
+                    <th class="px-5 py-3">Status</th>
+                    <th class="px-5 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="scheduleTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div
+      id="scheduleModal"
+      class="management-modal is-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="scheduleModalTitle"
+    >
+      <div class="management-modal-panel">
+        <div class="flex items-center justify-between border-b border-slate-200 px-6 py-5">
+          <h2 id="scheduleModalTitle" class="text-lg font-bold text-navy-900">Create Defense Schedule</h2>
+          <button
+            id="closeScheduleModal"
+            type="button"
+            class="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100"
+          >
+            Close
+          </button>
+        </div>
+
+        <form id="scheduleForm" novalidate class="px-6 py-5">
+          <div id="scheduleFormNotice" class="hidden" role="status"></div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="mb-2 block text-sm font-semibold" for="scheduleGroup">Student Group</label>
+              <select id="scheduleGroup" class="management-select w-full">
+                <option value="">Select student group</option>
+              </select>
+              <p id="scheduleGroupError" class="mt-1 min-h-[18px] text-xs text-red-600"></p>
+            </div>
+            <div>
+              <label class="mb-2 block text-sm font-semibold" for="scheduleDate">Defense Date</label>
+              <input id="scheduleDate" type="date" class="management-input" />
+              <p id="scheduleDateError" class="mt-1 min-h-[18px] text-xs text-red-600"></p>
+            </div>
+            <div>
+              <label class="mb-2 block text-sm font-semibold" for="scheduleStart">Start Time</label>
+              <input id="scheduleStart" type="time" class="management-input" />
+              <p id="scheduleStartError" class="mt-1 min-h-[18px] text-xs text-red-600"></p>
+            </div>
+            <div>
+              <label class="mb-2 block text-sm font-semibold" for="scheduleEnd">End Time</label>
+              <input id="scheduleEnd" type="time" class="management-input" />
+              <p id="scheduleEndError" class="mt-1 min-h-[18px] text-xs text-red-600"></p>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="mb-2 block text-sm font-semibold" for="scheduleRoom">Defense Room</label>
+              <select id="scheduleRoom" class="management-select w-full">
+                <option value="">Select room</option>
+              </select>
+              <p id="scheduleRoomError" class="mt-1 min-h-[18px] text-xs text-red-600"></p>
+            </div>
+            <div class="sm:col-span-2">
+              <p class="mb-2 text-sm font-semibold">Panelists</p>
+              <div id="schedulePanelists" class="grid gap-2 sm:grid-cols-2"></div>
+              <p id="schedulePanelistsError" class="mt-1 min-h-[18px] text-xs text-red-600"></p>
+            </div>
+          </div>
+          <div class="mt-6 flex justify-end gap-3">
+            <button
+              id="cancelScheduleModal"
+              type="button"
+              class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="rounded-lg bg-navy-900 px-4 py-2 text-sm font-bold text-white"
+            >
+              Save Draft
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </body>
+</html>

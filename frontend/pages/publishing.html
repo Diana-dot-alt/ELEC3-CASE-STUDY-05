@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Schedule Review &amp; Publishing | Capstone Defense Scheduling System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              navy: { 700: "#1e3a5f", 800: "#172f4f", 900: "#10243d" }
+            },
+            fontFamily: { sans: ["Inter", "Segoe UI", "Arial", "sans-serif"] }
+          }
+        }
+      };
+    </script>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+    <script src="../assets/js/publishing.js" defer></script>
+  </head>
+  <body class="bg-slate-100 text-slate-800">
+    <div class="dashboard-shell">
+      <div id="dashboardOverlay" class="dashboard-overlay" aria-hidden="true"></div>
+      <aside
+        id="dashboardSidebar"
+        class="dashboard-sidebar flex flex-col bg-navy-900 px-4 py-5 text-white"
+        aria-label="Main navigation"
+      >
+        <p class="text-sm font-bold">Defense System</p>
+        <nav class="mt-8 space-y-1">
+          <a class="sidebar-link" href="dashboard.html">Dashboard</a>
+          <a class="sidebar-link" href="panelists.html">Panelists</a>
+          <a class="sidebar-link" href="availability.html">Availability</a>
+          <a class="sidebar-link" href="students.html">Student Groups</a>
+          <a class="sidebar-link" href="rooms.html">Rooms</a>
+          <a class="sidebar-link" href="schedules.html">Defense Schedules</a>
+          <a class="sidebar-link" href="conflicts.html">Conflict Detection</a>
+          <a class="sidebar-link is-active" href="publishing.html" aria-current="page">Review &amp; Publish</a>
+        </nav>
+      </aside>
+
+      <main class="dashboard-main">
+        <header class="sticky top-0 z-20 border-b bg-white px-4 py-3 sm:px-6">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <button
+                id="menuButton"
+                type="button"
+                class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 lg:hidden"
+                aria-label="Open navigation"
+                aria-controls="dashboardSidebar"
+                aria-expanded="false"
+              >
+                Menu
+              </button>
+              <h1 class="text-lg font-bold text-navy-900 sm:text-xl">Schedule Review &amp; Publishing</h1>
+            </div>
+            <a href="../login.html" class="text-sm font-bold">Sign out</a>
+          </div>
+        </header>
+
+        <div class="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <section class="mb-6">
+            <h2 class="text-xl font-bold text-navy-900">Draft Schedule Review</h2>
+            <p id="reviewCount" class="mt-1 text-sm text-slate-500"></p>
+          </section>
+
+          <div
+            id="publishingNotice"
+            class="mb-4 hidden rounded-lg px-4 py-3 text-sm"
+            role="status"
+          ></div>
+
+          <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+              <input
+                id="reviewSearch"
+                type="search"
+                class="management-input sm:w-80"
+                placeholder="Search schedules..."
+              />
+              <label class="flex items-center gap-2 text-sm text-slate-600">
+                Status
+                <select id="reviewStatusFilter" class="management-select">
+                  <option value="All">All</option>
+                  <option value="Draft">Draft</option>
+                  <option value="Published">Published</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="schedule-table w-full border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
+                    <th class="px-5 py-3">Date &amp; Time</th>
+                    <th class="px-5 py-3">Group &amp; Project</th>
+                    <th class="px-5 py-3">Room</th>
+                    <th class="px-5 py-3">Validation</th>
+                    <th class="px-5 py-3">Status</th>
+                    <th class="px-5 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="reviewTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div
+      id="reviewModal"
+      class="management-modal is-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="reviewModalTitle"
+    >
+      <div class="management-modal-panel">
+        <div class="flex items-center justify-between border-b border-slate-200 px-6 py-5">
+          <h2 id="reviewModalTitle" class="text-lg font-bold text-navy-900">Schedule Review</h2>
+          <button
+            id="closeReviewModal"
+            type="button"
+            class="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100"
+          >
+            Close
+          </button>
+        </div>
+
+        <div class="px-6 py-5">
+          <dl class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt class="text-xs font-bold uppercase text-slate-400">Student Group</dt>
+              <dd id="reviewGroup" class="mt-1 font-bold text-slate-900"></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-bold uppercase text-slate-400">Project Title</dt>
+              <dd id="reviewProject" class="mt-1 text-slate-700"></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-bold uppercase text-slate-400">Date &amp; Time</dt>
+              <dd id="reviewDate" class="mt-1 text-slate-700"></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-bold uppercase text-slate-400">Room</dt>
+              <dd id="reviewRoom" class="mt-1 text-slate-700"></dd>
+            </div>
+            <div class="sm:col-span-2">
+              <dt class="text-xs font-bold uppercase text-slate-400">Panelists</dt>
+              <dd id="reviewPanelists" class="mt-1 text-slate-700"></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-bold uppercase text-slate-400">Status</dt>
+              <dd id="reviewStatus" class="mt-1 text-slate-700"></dd>
+            </div>
+            <div>
+              <dt class="text-xs font-bold uppercase text-slate-400">Validation</dt>
+              <dd id="reviewValidation" class="mt-1 text-slate-700"></dd>
+            </div>
+          </dl>
+
+          <div class="mt-6 flex flex-wrap justify-end gap-3">
+            <button
+              id="cancelScheduleButton"
+              type="button"
+              class="rounded-lg border border-red-200 px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50"
+            >
+              Cancel Schedule
+            </button>
+            <button
+              id="cancelReviewModal"
+              type="button"
+              class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold"
+            >
+              Close
+            </button>
+            <button
+              id="confirmPublishButton"
+              type="button"
+              class="rounded-lg bg-navy-900 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
+            >
+              Publish Schedule
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

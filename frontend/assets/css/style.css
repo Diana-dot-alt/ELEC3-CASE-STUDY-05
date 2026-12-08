@@ -1,0 +1,93 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+.login-brand-pattern { background: radial-gradient(circle at 82% 15%, rgba(96,165,250,.18), transparent 22rem), radial-gradient(circle at 12% 78%, rgba(148,163,184,.10), transparent 18rem); }
+.form-input, .management-input { width: 100%; height: 48px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; padding: 0 14px; color: #1e293b; font-size: 14px; outline: none; }
+.management-input { height: 44px; }
+.form-input:focus, .management-input:focus, .management-select:focus { border-color: #1e3a5f; box-shadow: 0 0 0 4px rgba(30,58,95,.10); }
+.form-input.is-invalid, .management-input.is-invalid, .management-select.is-invalid { border-color: #dc2626; }
+.field-error { min-height: 18px; margin-top: 5px; color: #dc2626; font-size: 12px; }
+.dashboard-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; width: 260px; transform: translateX(-100%); transition: transform 180ms ease; }
+.dashboard-sidebar.is-open { transform: translateX(0); }
+.dashboard-overlay { position: fixed; inset: 0; z-index: 30; background: rgba(15,23,42,.45); opacity: 0; pointer-events: none; transition: opacity 180ms ease; }
+.dashboard-overlay.is-visible { opacity: 1; pointer-events: auto; }
+.dashboard-main { min-height: 100vh; }
+.sidebar-link { display: flex; align-items: center; gap: 12px; min-height: 44px; border-radius: 8px; padding: 0 12px; color: #cbd5e1; font-size: 14px; font-weight: 600; text-decoration: none; }
+.sidebar-link:hover { background: rgba(255,255,255,.07); color: #fff; }
+.sidebar-link.is-active { background: #fff; color: #10243d; }
+.summary-card { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; box-shadow: 0 8px 26px rgba(15,23,42,.04); }
+.status-badge { display: inline-flex; border-radius: 9999px; padding: 4px 9px; font-size: 12px; font-weight: 700; }
+.status-published { background: #dcfce7; color: #166534; }
+.status-draft { background: #fef3c7; color: #92400e; }
+.status-cancelled { background: #fee2e2; color: #991b1b; }
+.management-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15,23,42,.55); }
+.management-modal.is-hidden { display: none; }
+.management-modal-panel { width: min(560px,100%); max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 12px; background: #fff; }
+.management-select { height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; padding: 0 36px 0 12px; color: #334155; font-size: 14px; outline: none; }
+.panelist-table, .availability-table, .student-table, .room-table, .schedule-table { min-width: 760px; }
+.panelist-schedule-table { min-width: 900px; }
+.print-table { min-width: 700px; }
+.conflict-table { min-width: 820px; }
+.conflict-warning {
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+}
+.conflict-safe {
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  background: #f0fdf4;
+  color: #166534;
+}
+@media (min-width: 1024px) {
+  .dashboard-sidebar { transform: translateX(0); }
+  .dashboard-main { margin-left: 260px; }
+  .dashboard-overlay { display: none; }
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  #printScreenControls {
+    min-height: auto;
+  }
+
+  #dashboardSidebar,
+  #dashboardOverlay,
+  header,
+  #printScreenControls > main > div,
+  #printScreenControls > main > div > section:first-child,
+  #printScheduleButton,
+  #menuButton {
+    display: none !important;
+  }
+
+  .dashboard-main {
+    margin-left: 0 !important;
+  }
+
+  #printableSchedule {
+    display: block !important;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .print-table {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .print-table th,
+  .print-table td {
+    border: 1px solid #94a3b8;
+  }
+}
