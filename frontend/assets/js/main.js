@@ -45,9 +45,7 @@ function validateLoginForm() {
 }
 
 function showStatus(message, isSuccess) {
-  formStatus.className = isSuccess
-    ? "mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
-    : "mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700";
+  formStatus.className = `login-status ${isSuccess ? "is-success" : "is-error"}`;
   formStatus.textContent = message;
   formStatus.classList.remove("hidden");
 }
@@ -60,7 +58,11 @@ togglePasswordButton.addEventListener("click", () => {
 });
 
 [emailInput, passwordInput].forEach((input) =>
-  input.addEventListener("input", () => input.classList.remove("is-invalid"))
+  input.addEventListener("input", () => {
+    const errorId = input === emailInput ? "emailError" : "passwordError";
+    setFieldError(input, errorId, "");
+    formStatus.classList.add("hidden");
+  })
 );
 
 loginForm.addEventListener("submit", async (event) => {
@@ -68,8 +70,16 @@ loginForm.addEventListener("submit", async (event) => {
 
   if (!validateLoginForm()) {
     showStatus("Please correct the highlighted fields.", false);
+    (emailInput.classList.contains("is-invalid") ? emailInput : passwordInput).focus();
     return;
   }
+
+  const submitButton = loginForm.querySelector('button[type="submit"]');
+  const submitLabel = submitButton.querySelector("span");
+  submitButton.disabled = true;
+  submitButton.setAttribute("aria-busy", "true");
+  submitLabel.textContent = "Signing you in...";
+  formStatus.classList.add("hidden");
 
   if (rememberInput.checked) {
     localStorage.setItem("rememberedEmail", emailInput.value.trim());
@@ -100,5 +110,8 @@ loginForm.addEventListener("submit", async (event) => {
     }, 500);
   } catch (error) {
     showStatus(error.message, false);
+    submitButton.disabled = false;
+    submitButton.removeAttribute("aria-busy");
+    submitLabel.textContent = "Sign in";
   }
 });
