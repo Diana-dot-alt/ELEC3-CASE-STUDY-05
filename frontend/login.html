@@ -3,61 +3,118 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10243d" />
     <title>Sign In | Capstone Defense Scheduling System</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = { theme: { extend: { colors: { navy: { 700: "#1e3a5f", 800: "#172f4f", 900: "#10243d" } }, fontFamily: { sans: ["Inter", "Segoe UI", "Arial", "sans-serif"] } } } };
-    </script>
     <link rel="stylesheet" href="assets/css/style.css" />
     <script src="assets/js/api.js" defer></script>
     <script src="assets/js/main.js" defer></script>
   </head>
-  <body class="min-h-screen bg-slate-100 font-sans text-slate-800">
-    <main class="min-h-screen lg:grid lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,0.92fr)]">
-      <section class="relative hidden min-h-screen overflow-hidden bg-navy-900 px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between" aria-label="System information">
-        <div class="login-brand-pattern absolute inset-0" aria-hidden="true"></div>
-        <div class="relative z-10 flex items-center gap-3">
-          <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-navy-900">
-            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 2.8 7.6 12 12l9.2-4.4L12 3Z"/><path d="M6.2 10v5.1c0 1.8 2.6 3.9 5.8 3.9s5.8-2.1 5.8-3.9V10"/></svg>
+  <body class="login-page">
+    <main class="login-layout">
+      <section class="login-showcase" aria-label="About the scheduling system">
+        <a class="login-brand" href="index.html" aria-label="Capstone Defense home">
+          <span class="login-brand-mark" aria-hidden="true">CD</span>
+          <span>
+            <strong>Capstone Defense</strong>
+            <small>Scheduling workspace</small>
+          </span>
+        </a>
+
+        <div class="login-showcase-copy">
+          <p class="login-eyebrow"><span></span> DEFENSE MANAGEMENT, SIMPLIFIED</p>
+          <h1>Make every defense day run smoothly.</h1>
+          <p class="login-showcase-description">
+            One clear workspace for schedules, panelist availability, and student groups.
+          </p>
+          <div class="login-feature-list">
+            <div><span aria-hidden="true">01</span><p><strong>Plan with clarity</strong><small>Keep rooms, groups, and panels in sync.</small></p></div>
+            <div><span aria-hidden="true">02</span><p><strong>Catch conflicts early</strong><small>Review availability before publishing.</small></p></div>
+            <div><span aria-hidden="true">03</span><p><strong>Share with confidence</strong><small>Give every role the right view.</small></p></div>
           </div>
-          <div><p class="text-sm font-semibold tracking-wide">ELEC3 Department</p><p class="text-xs text-slate-300">Defense Management</p></div>
         </div>
-        <div class="relative z-10 max-w-xl">
-          <p class="mb-5 text-sm font-semibold uppercase tracking-[0.22em] text-blue-200">Capstone Defense Scheduling</p>
-          <h1 class="text-4xl font-bold leading-tight xl:text-5xl">Organize defenses.<br />Resolve conflicts.<br />Publish with confidence.</h1>
-          <p class="mt-6 max-w-lg text-base leading-7 text-slate-300">A centralized workspace for coordinators, panelists, and student groups.</p>
+
+        <div class="login-showcase-footer">
+          <span class="showcase-status-dot" aria-hidden="true"></span>
+          Secure, role-based access
+          <span class="showcase-footer-divider" aria-hidden="true"></span>
+          ELEC3 Department
         </div>
-        <div class="relative z-10 text-sm text-slate-300">Secure role-based access <span class="mx-3">&bull;</span> Centralized scheduling</div>
+        <div class="login-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
       </section>
-      <section class="flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
-        <div class="w-full max-w-md">
-          <div class="mb-8 flex items-center gap-3 lg:hidden">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-900 text-white">&#127891;</div>
-            <div><p class="font-bold text-navy-900">Capstone Defense</p><p class="text-xs text-slate-500">Scheduling System</p></div>
-          </div>
-          <div class="rounded-2xl bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.10)] sm:p-8">
-            <header class="mb-7"><h2 class="text-2xl font-bold text-navy-900 sm:text-3xl">Welcome back</h2><p class="mt-2 text-sm text-slate-500">Sign in to access your dashboard</p></header>
-            <form id="loginForm" novalidate>
-              <div class="mb-5">
-                <label class="mb-2 block text-sm font-semibold text-slate-700" for="email">Email address</label>
-                <input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" class="form-input" aria-describedby="emailError" />
-                <p id="emailError" class="field-error" role="alert"></p>
-              </div>
-              <div class="mb-5">
-                <label class="mb-2 block text-sm font-semibold text-slate-700" for="password">Password</label>
-                <div class="relative">
-                  <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" class="form-input pr-12" aria-describedby="passwordError" />
-                  <button id="togglePassword" type="button" class="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-400" aria-label="Show password" aria-pressed="false">Show</button>
-                </div>
-                <p id="passwordError" class="field-error" role="alert"></p>
-              </div>
-              <label class="mb-6 flex cursor-pointer items-center gap-2 text-sm text-slate-600"><input id="rememberMe" name="rememberMe" type="checkbox" class="h-4 w-4 accent-navy-700" /> Remember me</label>
-              <div id="formStatus" class="mb-4 hidden rounded-lg px-4 py-3 text-sm" role="status" aria-live="polite"></div>
-              <button type="submit" class="flex h-12 w-full items-center justify-center rounded-lg bg-navy-900 px-5 text-sm font-bold text-white hover:bg-navy-800">Sign in</button>
-            </form>
-          </div>
-          <p class="mt-6 text-center text-xs text-slate-400">&copy; <span id="currentYear"></span> Capstone Defense Scheduling System</p>
+
+      <section class="login-panel" aria-labelledby="loginTitle">
+        <div class="login-mobile-brand">
+          <span class="login-brand-mark" aria-hidden="true">CD</span>
+          <span><strong>Capstone Defense</strong><small>Scheduling workspace</small></span>
         </div>
+
+        <div class="login-card">
+          <div class="login-card-heading">
+            <p class="login-card-kicker">WELCOME BACK</p>
+            <h2 id="loginTitle">Sign in to continue</h2>
+            <p>Use your account to open your scheduling workspace.</p>
+          </div>
+
+          <form id="loginForm" novalidate>
+            <div class="login-field">
+              <label for="email">Email address</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autocomplete="email"
+                placeholder="name@example.com"
+                class="form-input"
+                aria-describedby="emailError"
+                required
+              />
+              <p id="emailError" class="field-error" role="alert"></p>
+            </div>
+
+            <div class="login-field">
+              <label for="password">Password</label>
+              <div class="login-password-wrap">
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Enter your password"
+                  class="form-input"
+                  aria-describedby="passwordError"
+                  required
+                />
+                <button
+                  id="togglePassword"
+                  class="password-toggle"
+                  type="button"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >Show</button>
+              </div>
+              <p id="passwordError" class="field-error" role="alert"></p>
+            </div>
+
+            <label class="remember-option" for="rememberMe">
+              <input id="rememberMe" name="rememberMe" type="checkbox" />
+              <span class="remember-check" aria-hidden="true"></span>
+              <span>Remember my email</span>
+            </label>
+
+            <div id="formStatus" class="login-status hidden" role="status" aria-live="polite"></div>
+            <button class="login-submit" type="submit">
+              <span>Sign in</span>
+              <span class="login-submit-arrow" aria-hidden="true">→</span>
+            </button>
+          </form>
+
+          <p class="login-help">Having trouble signing in? Contact your system coordinator.</p>
+        </div>
+
+        <footer class="login-footer">
+          <span>&copy; <span id="currentYear"></span> Capstone Defense Scheduling System</span>
+          <span class="login-footer-secure"><span aria-hidden="true">●</span> Protected workspace</span>
+        </footer>
       </section>
     </main>
   </body>
