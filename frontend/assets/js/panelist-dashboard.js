@@ -89,7 +89,15 @@ async function loadDashboard() {
     document.getElementById("assignedCount").textContent =
       `${sessions.length} assigned defense${sessions.length === 1 ? "" : "s"}`;
 
-    document.getElementById("upcomingCount").textContent = sessions.length;
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+    document.getElementById("upcomingCount").textContent = sessions.filter(
+      (session) => String(session.defenseDate).slice(0, 10) >= today
+    ).length;
 
     document.getElementById("panelistName").textContent =
       currentUser.name || "Panelist";
@@ -142,6 +150,25 @@ function renderAvailability() {
     `;
 }
 
+function getStudentNames(session) {
+  const group = session.studentGroup;
+  const names = [
+    group?.representativeName,
+    ...(Array.isArray(group?.members) ? group.members : []),
+  ];
+  const uniqueNames = new Map();
+
+  names.forEach((value) => {
+    if (typeof value !== "string" || !value.trim()) return;
+
+    const name = value.trim();
+    const key = name.toLocaleLowerCase();
+    if (!uniqueNames.has(key)) uniqueNames.set(key, name);
+  });
+
+  return [...uniqueNames.values()];
+}
+
 // RENDER ASSIGNED SESSIONS
 function renderSessions() {
   const term = searchInput.value.trim().toLowerCase();
@@ -151,7 +178,8 @@ function renderSessions() {
       session.defenseDate,
       session.studentGroup?.groupName,
       session.projectTitle,
-      session.room?.name
+      session.room?.name,
+      getStudentNames(session).join(" "),
     ].join(" ").toLowerCase();
 
     return searchText.includes(term);
@@ -160,6 +188,7 @@ function renderSessions() {
   tableBody.innerHTML = records.length
     ? records.map((session) => {
         const otherPanelists = session.otherAssignedPanelists || [];
+      const studentNames = getStudentNames(session);
 
         return `
           <tr class="border-t text-sm">
@@ -182,6 +211,10 @@ function renderSessions() {
 
               <p class="text-xs text-slate-500">
                 ${session.projectTitle || "No project title"}
+              </p>
+
+              <p class="mt-1 text-xs text-slate-500">
+                Students: ${studentNames.join(", ") || "No names available"}
               </p>
             </td>
 
@@ -239,6 +272,9 @@ function openSessionDetails(session) {
 
   document.getElementById("panelistDetailProject").textContent =
     `${session.studentGroup?.groupName || ""} - ${session.projectTitle || ""}`;
+
+  document.getElementById("panelistDetailStudents").textContent =
+    getStudentNames(session).join(", ") || "No names available";
 
   document.getElementById("panelistDetailPanelists").textContent =
     [

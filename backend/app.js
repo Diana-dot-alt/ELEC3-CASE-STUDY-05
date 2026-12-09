@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const path = require("path");
 const cors = require("./config/cors");
 const healthRoutes = require("./routes/healthRoutes");
 const authRoutes = require("./routes/authRoutes");
@@ -24,6 +25,11 @@ app.use("/api/availability", availabilityRoutes);
 app.use("/api/groups", groupRoutes);
 app.use("/api/rooms", roomRoutes);
 app.use("/api/schedules", scheduleRoutes);
+
+app.use(express.static(path.join(__dirname, "../frontend")));
+app.get("/", (request, response) => {
+  response.sendFile(path.join(__dirname, "../frontend/login.html"));
+});
 
 app.use(notFoundHandler);
 app.use(errorHandler);

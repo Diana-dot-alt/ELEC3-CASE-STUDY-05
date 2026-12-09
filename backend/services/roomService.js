@@ -1,30 +1,12 @@
-const collections = require("../data/collections");
+const pool = require("../config/db");
 const AppError = require("../utils/AppError");
-
-function getNextId(records) {
-  if (records.length === 0) {
-    return 1;
-  }
-
-  return Math.max(...records.map((record) => record.id)) + 1;
-}
 
 function parsePositiveInteger(value) {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-function findRoomById(id) {
-  const room = collections.rooms.find((record) => record.id === id);
-
-  if (!room) {
-    throw new AppError("Room not found.", 404);
-  }
-
-  return room;
-}
-
-function validateRoomInput(body, existingId = null) {
+async function validateRoomInput(body, existingId = null) {
   const errors = [];
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -41,9 +23,8 @@ function validateRoomInput(body, existingId = null) {
     errors.push("capacity must be a positive integer");
   }
 
-  if (body.location !== undefined &&
-      (typeof body.location !== "string" || body.location.trim() === "")) {
-    errors.push("location must be a non-empty string");
+  if (body.location !== undefined && typeof body.location !== "string") {
+    errors.push("location must be a string");
   }
 
   if (body.status !== undefined && !["active", "unavailable"].includes(body.status)) {
@@ -51,15 +32,14 @@ function validateRoomInput(body, existingId = null) {
   }
 
   if (body.name && typeof body.name === "string") {
-    const duplicate = collections.rooms.find(
-      (room) =>
-        room.id !== existingId &&
-        room.name.toLowerCase() === body.name.trim().toLowerCase()
+    const duplicate = await pool.query(
+      `SELECT id FROM rooms
+       WHERE LOWER(room_name) = LOWER($1)
+         AND ($2::integer IS NULL OR id <> $2)
+       LIMIT 1`,
+      [body.name.trim(), existingId]
     );
-
-    if (duplicate) {
-      errors.push("room name already exists");
-    }
+    if (duplicate.rowCount > 0) errors.push("room name already exists");
   }
 
   if (errors.length > 0) {
@@ -67,71 +47,75 @@ function validateRoomInput(body, existingId = null) {
   }
 }
 
-function listRooms(query) {
-  const search = (query.search || "").trim().toLowerCase();
-  const status = (query.status || "").trim().toLowerCase();
-  const minimumCapacity = query.minimumCapacity
-    ? Number(query.minimumCapacity)
-    : null;
-
-  if (minimumCapacity !== null &&
-      (!Number.isInteger(minimumCapacity) || minimumCapacity <= 0)) {
+async function listRooms(query = {}) {
+  const search = String(query.search || "").trim();
+  const status = String(query.status || "").trim().toLowerCase();
+  const minimumCapacity = query.minimumCapacity ? Number(query.minimumCapacity) : null;
+  if (minimumCapacity !== null && (!Number.isInteger(minimumCapacity) || minimumCapacity <= 0)) {
     throw new AppError("minimumCapacity must be a positive integer.", 400);
   }
-
-  return collections.rooms
-    .filter((room) => {
-      const matchesSearch = !search ||
-        room.name.toLowerCase().includes(search) ||
-        (room.location || "").toLowerCase().includes(search);
-
-      const matchesStatus = !status ||
-        room.status.toLowerCase() === status;
-
-      const matchesCapacity = minimumCapacity === null ||
-        room.capacity >= minimumCapacity;
-
-      return matchesSearch && matchesStatus && matchesCapacity;
-    })
-    .sort((first, second) => first.name.localeCompare(second.name));
+  const conditions = [];
+  const values = [];
+  if (search) {
+    values.push(`%${search}%`);
+    conditions.push(`(room_name ILIKE $${values.length} OR COALESCE(location, '') ILIKE $${values.length})`);
+  }
+  if (status) {
+    if (!["active", "unavailable"].includes(status)) throw new AppError("Invalid room status.", 400);
+    values.push(status === "active");
+    conditions.push(`is_active = $${values.length}`);
+  }
+  if (minimumCapacity !== null) {
+    values.push(minimumCapacity);
+    conditions.push(`capacity >= $${values.length}`);
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const result = await pool.query(
+    `SELECT id, room_name AS name, capacity, COALESCE(location, '') AS location,
+            CASE WHEN is_active THEN 'active' ELSE 'unavailable' END AS status,
+            created_at AS "createdAt", updated_at AS "updatedAt"
+     FROM rooms ${where} ORDER BY room_name`,
+    values
+  );
+  return result.rows;
 }
 
-function getRoomById(id) {
-  return findRoomById(id);
+async function getRoomById(id) {
+  const result = await pool.query(
+    `SELECT id, room_name AS name, capacity, COALESCE(location, '') AS location,
+            CASE WHEN is_active THEN 'active' ELSE 'unavailable' END AS status,
+            created_at AS "createdAt", updated_at AS "updatedAt"
+     FROM rooms WHERE id = $1`,
+    [id]
+  );
+  if (result.rowCount === 0) throw new AppError("Room not found.", 404);
+  return result.rows[0];
 }
 
-function createRoom(body) {
-  validateRoomInput(body);
-
-  const timestamp = new Date().toISOString();
-  const room = {
-    id: getNextId(collections.rooms),
-    name: body.name.trim(),
-    capacity: body.capacity,
-    location: body.location ? body.location.trim() : "",
-    status: body.status || "active",
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
-
-  collections.rooms.push(room);
-  return room;
+async function createRoom(body) {
+  await validateRoomInput(body);
+  const result = await pool.query(
+    `INSERT INTO rooms (room_name, capacity, location, is_active)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id`,
+    [body.name.trim(), body.capacity, body.location?.trim() || null, (body.status || "active") === "active"]
+  );
+  return getRoomById(result.rows[0].id);
 }
 
-function updateRoom(id, body) {
-  const room = findRoomById(id);
-  validateRoomInput(body, id);
-
-  room.name = body.name.trim();
-  room.capacity = body.capacity;
-  room.location = body.location ? body.location.trim() : "";
-  room.status = body.status || room.status;
-  room.updatedAt = new Date().toISOString();
-
-  return room;
+async function updateRoom(id, body) {
+  await validateRoomInput(body, id);
+  const result = await pool.query(
+    `UPDATE rooms SET room_name = $1, capacity = $2, location = $3,
+                     is_active = $4, updated_at = NOW()
+     WHERE id = $5 RETURNING id`,
+    [body.name.trim(), body.capacity, body.location?.trim() || null, (body.status || "active") === "active", id]
+  );
+  if (result.rowCount === 0) throw new AppError("Room not found.", 404);
+  return getRoomById(id);
 }
 
-function updateRoomStatus(id, status) {
+async function updateRoomStatus(id, status) {
   if (!["active", "unavailable"].includes(status)) {
     throw new AppError(
       "Invalid room status.",
@@ -140,10 +124,13 @@ function updateRoomStatus(id, status) {
     );
   }
 
-  const room = findRoomById(id);
-  room.status = status;
-  room.updatedAt = new Date().toISOString();
-  return room;
+  const result = await pool.query(
+    `UPDATE rooms SET is_active = $1, updated_at = NOW()
+     WHERE id = $2 RETURNING id`,
+    [status === "active", id]
+  );
+  if (result.rowCount === 0) throw new AppError("Room not found.", 404);
+  return getRoomById(id);
 }
 
 module.exports = {

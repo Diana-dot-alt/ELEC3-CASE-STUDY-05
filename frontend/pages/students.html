@@ -1,6 +1,93 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Student Groups</title><script src="https://cdn.tailwindcss.com"></script><script>tailwind.config={theme:{extend:{colors:{navy:{700:"#1e3a5f",800:"#172f4f",900:"#10243d"}}}}};</script><link rel="stylesheet" href="../assets/css/style.css"><script src="../assets/js/api.js" defer></script><script src="../assets/js/students.js" defer></script></head>
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Student Groups</title><script src="https://cdn.tailwindcss.com"></script><script>tailwind.config={theme:{extend:{colors:{navy:{700:"#1e3a5f",800:"#172f4f",900:"#10243d"}}}}};</script><link rel="stylesheet" href="../assets/css/style.css"><script src="../assets/js/api.js" defer></script><script src="../assets/js/students.js?v=3" defer></script></head>
 <body class="bg-slate-100 text-slate-800"><div class="dashboard-shell"><div id="dashboardOverlay" class="dashboard-overlay" aria-hidden="true"></div><aside id="dashboardSidebar" class="dashboard-sidebar flex flex-col bg-navy-900 px-4 py-5 text-white"><p class="text-sm font-bold">Defense System</p><nav class="mt-8 space-y-1"><a class="sidebar-link" href="dashboard.html">Dashboard</a><a class="sidebar-link" href="panelists.html">Panelists</a><a class="sidebar-link" href="availability.html">Availability</a><a class="sidebar-link is-active" href="students.html">Student Groups</a></nav></aside>
 <main class="dashboard-main"><header class="sticky top-0 z-20 border-b bg-white px-4 py-3 sm:px-6"><div class="flex items-center justify-between"><div class="flex items-center gap-3"><button id="menuButton" type="button" class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 lg:hidden" aria-label="Open navigation" aria-controls="dashboardSidebar" aria-expanded="false">Menu</button><h1 class="text-lg font-bold text-navy-900 sm:text-xl">Student Group Management</h1></div><a href="../login.html" class="text-sm font-bold">Sign out</a></div></header><div class="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><section class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 class="text-xl font-bold text-navy-900">Student Groups</h2><p id="studentCount" class="text-sm text-slate-500"></p></div><button id="addStudentButton" type="button" class="h-11 rounded-lg bg-navy-900 px-4 text-sm font-bold text-white">Add Student Group</button></section>
 <div id="studentPageNotice" class="mb-4 hidden rounded-lg px-4 py-3 text-sm" role="status"></div>
 <section class="overflow-hidden rounded-xl border bg-white"><div class="flex justify-between border-b px-5 py-5"><input id="studentSearch" type="search" class="management-input w-80" placeholder="Search groups, projects, or members"><label class="flex items-center gap-2">Status<select id="studentStatusFilter" class="management-select"><option>All</option><option>Active</option><option>Inactive</option></select></label></div><div class="overflow-x-auto"><table class="student-table w-full"><thead><tr class="bg-slate-50 text-left text-xs uppercase text-slate-500"><th class="px-5 py-3">Group Name</th><th>Project Title</th><th>Representative</th><th>Members</th><th>Status</th><th>Actions</th></tr></thead><tbody id="studentTableBody"></tbody></table></div></section></div></main></div>
-<div id="studentModal" class="management-modal is-hidden" role="dialog"><div class="management-modal-panel"><div class="flex justify-between border-b px-6 py-5"><h2 id="studentModalTitle" class="text-lg font-bold">Add Student Group</h2><button id="closeStudentModal" type="button">Close</button></div><form id="studentForm" novalidate class="px-6 py-5"><div id="studentFormNotice" class="hidden"></div><div class="mb-4"><label for="groupName">Group Name</label><input id="groupName" class="management-input"><p id="groupNameError" class="text-xs text-red-600"></p></div><div class="mb-4"><label for="projectTitle">Project Title</label><input id="projectTitle" class="management-input"><p id="projectTitleError" class="text-xs text-red-600"></p></div><div class="mb-4"><label for="representative">Representative</label><input id="representative" class="management-input"><p id="representativeError" class="text-xs text-red-600"></p></div><div class="mb-4"><label for="representativeEmail">Representative Email</label><input id="representativeEmail" type="email" class="management-input"><p id="representativeEmailError" class="text-xs text-red-600"></p></div><div class="mb-4"><label for="groupMembers">Group Members</label><textarea id="groupMembers" class="management-input h-24 py-3"></textarea><p id="groupMembersError" class="text-xs text-red-600"></p></div><div class="mb-6"><label for="groupStatus">Status</label><select id="groupStatus" class="management-select w-full"><option>Active</option><option>Inactive</option></select></div><div class="flex justify-end gap-3"><button id="cancelStudentModal" type="button" class="rounded-lg border px-4 py-2">Cancel</button><button type="submit" class="rounded-lg bg-navy-900 px-4 py-2 text-white">Save Student Group</button></div></form></div></div></body></html>
+<div id="studentModal" class="management-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="studentModalTitle">
+  <div class="management-modal-panel">
+    <div class="flex justify-between border-b px-6 py-5">
+      <h2 id="studentModalTitle" class="text-lg font-bold">Add Student Group</h2>
+      <button id="closeStudentModal" type="button">Close</button>
+    </div>
+    <form id="studentForm" novalidate class="px-6 py-5">
+      <div id="studentFormNotice" class="hidden" role="status" aria-live="polite"></div>
+      <fieldset id="groupDefenseFields" class="hidden mt-5 sm:col-span-2">
+        <legend class="mb-3 font-bold text-navy-900">Defense Schedule (Required)</legend>
+        <p class="mb-4 text-sm text-slate-500">Choose the date, time, room, and panelists before creating the group. The schedule will be saved as a draft for review.</p>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label for="groupDefenseDate">Defense Date</label>
+            <input id="groupDefenseDate" type="date" class="management-input" required>
+          </div>
+          <div>
+            <label for="groupDefenseRoom">Room</label>
+            <select id="groupDefenseRoom" class="management-select">
+              <option value="">Select a room</option>
+            </select>
+          </div>
+          <div>
+            <label for="groupDefenseStart">Start Time</label>
+            <input id="groupDefenseStart" type="time" class="management-input" required>
+          </div>
+          <div>
+            <label for="groupDefenseEnd">End Time</label>
+            <input id="groupDefenseEnd" type="time" class="management-input" required>
+          </div>
+          <div class="sm:col-span-2">
+            <p class="mb-2 text-sm font-semibold">Select Panelists</p>
+            <div id="groupDefensePanelists" class="grid gap-2 sm:grid-cols-2"></div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset id="studentGroupFields" class="sm:col-span-2">
+        <legend class="mb-3 font-bold text-navy-900">Student Group Details</legend>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label for="groupName">Group Name</label>
+            <input id="groupName" class="management-input" required>
+            <p id="groupNameError" class="text-xs text-red-600"></p>
+          </div>
+          <div>
+            <label for="projectTitle">Project Title</label>
+            <input id="projectTitle" class="management-input" required>
+            <p id="projectTitleError" class="text-xs text-red-600"></p>
+          </div>
+          <div>
+            <label for="representative">Representative</label>
+            <input id="representative" class="management-input" required>
+            <p id="representativeError" class="text-xs text-red-600"></p>
+          </div>
+          <div>
+            <label for="representativeEmail">Representative Email</label>
+            <input id="representativeEmail" type="email" class="management-input" required>
+            <p id="representativeEmailError" class="text-xs text-red-600"></p>
+          </div>
+          <div id="studentPasswordField" class="sm:col-span-2">
+            <label for="studentAccountPassword">Student Account Password</label>
+            <input id="studentAccountPassword" type="password" minlength="8" autocomplete="new-password" class="management-input" required aria-describedby="studentAccountPasswordHelp">
+            <p id="studentAccountPasswordHelp" class="mt-1 text-xs text-slate-500">The student representative will use this password to sign in. Use at least 8 characters.</p>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="groupMembers">Group Members</label>
+            <textarea id="groupMembers" class="management-input h-24 py-3" required></textarea>
+            <p id="groupMembersError" class="text-xs text-red-600"></p>
+          </div>
+          <div id="groupStatusField" class="sm:col-span-2">
+            <label for="groupStatus">Status</label>
+            <select id="groupStatus" class="management-select w-full">
+              <option>Active</option>
+              <option>Inactive</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="flex justify-end gap-3">
+        <button id="cancelStudentModal" type="button" class="rounded-lg border px-4 py-2">Cancel</button>
+        <button id="saveStudentButton" type="submit" class="rounded-lg bg-navy-900 px-4 py-2 text-white">Create Group &amp; Draft Schedule</button>
+      </div>
+    </form>
+  </div>
+</div>
+</body></html>

@@ -4,6 +4,7 @@ process.env.JWT_EXPIRES_IN = "1h";
 const request = require("supertest");
 const app = require("../app");
 const collections = require("../data/collections");
+const pool = require("../config/db");
 
 const initialCollections = JSON.parse(JSON.stringify(collections));
 
@@ -22,8 +23,14 @@ async function login(email, password) {
 }
 
 describe("Capstone Defense Scheduling API", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetCollections();
+    await pool.query("DELETE FROM schedule_panelists");
+    await pool.query("DELETE FROM defense_schedules");
+    await pool.query("DELETE FROM panelist_availabilities");
+    await pool.query("DELETE FROM student_groups WHERE group_name = 'Test Group'");
+    await pool.query("DELETE FROM rooms WHERE room_name = 'Test Room'");
+    await pool.query("DELETE FROM users WHERE email = 'test.panelist@example.com'");
   });
 
   test("health endpoint responds successfully", async () => {
@@ -180,8 +187,9 @@ describe("Capstone Defense Scheduling API", () => {
     const created = await request(app)
       .post("/api/rooms")
       .set(headers)
-      .send({ name: "Test Room", capacity: 30, location: "Lab", status: "active" });
+      .send({ name: "Test Room", capacity: 30, location: "", status: "active" });
     expect(created.status).toBe(201);
+    expect(created.body.data.location).toBe("");
 
     const status = await request(app)
       .patch(`/api/rooms/${created.body.data.id}/status`)
@@ -328,6 +336,9 @@ describe("Capstone Defense Scheduling API", () => {
       .set({ Authorization: `Bearer ${panelistToken}` });
     expect(panelistSchedule.status).toBe(200);
     expect(panelistSchedule.body.data).toHaveLength(1);
+    expect(panelistSchedule.body.data[0].studentGroup.members).toEqual(
+      expect.arrayContaining(["Alex Santos", "Maria Reyes", "John Cruz"])
+    );
 
     const studentToken = await login(
       "student@capstone.local",

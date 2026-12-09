@@ -1,6 +1,7 @@
 
 const pool = require("../config/db");
 const AppError = require("../utils/AppError");
+const bcrypt = require("bcryptjs");
 const ALLOWED_STATUSES = [
   "active",
   "inactive",
@@ -43,6 +44,13 @@ function validateGroupInput(body) {
 
   if (!isValidEmail(body.representativeEmail)) {
     errors.push("representativeEmail must be a valid email address");
+  }
+
+  if (
+    body.password !== undefined &&
+    (typeof body.password !== "string" || body.password.length < 8)
+  ) {
+    errors.push("password must be at least 8 characters");
   }
 
   if (
@@ -202,6 +210,26 @@ async function checkDuplicates(body, excludeId = null) {
   }
 }
 
+async function saveStudentAccount(client, name, email, passwordHash) {
+  const result = await client.query(
+    `INSERT INTO users (full_name, email, password_hash, role, is_active)
+     VALUES ($1, $2, $3, 'student', TRUE)
+     ON CONFLICT (email) DO UPDATE SET
+       full_name = EXCLUDED.full_name,
+       is_active = TRUE
+     WHERE users.role = 'student'
+     RETURNING id`,
+    [name, email, passwordHash]
+  );
+
+  if (result.rowCount === 0) {
+    throw new AppError(
+      "Representative email is already registered to a non-student account.",
+      409
+    );
+  }
+}
+
 async function createGroup(body) {
   validateGroupInput(body);
   await checkDuplicates(body);
@@ -241,6 +269,18 @@ async function createGroup(body) {
         [result.rows[0].id, members]
       );
     }
+
+    const representativeEmail = body.representativeEmail.trim().toLowerCase();
+    const password = typeof body.password === "string" && body.password.length >= 8
+      ? body.password
+      : "Student123!";
+    const passwordHash = await bcrypt.hash(password, 10);
+    await saveStudentAccount(
+      client,
+      body.representativeName.trim(),
+      representativeEmail,
+      passwordHash
+    );
 
     await client.query("COMMIT");
 
@@ -308,6 +348,18 @@ async function updateGroup(id, body) {
         [id, members]
       );
     }
+
+    const representativeEmail = body.representativeEmail.trim().toLowerCase();
+    const password = typeof body.password === "string" && body.password.length >= 8
+      ? body.password
+      : "Student123!";
+    const passwordHash = await bcrypt.hash(password, 10);
+    await saveStudentAccount(
+      client,
+      body.representativeName.trim(),
+      representativeEmail,
+      passwordHash
+    );
 
     await client.query("COMMIT");
 

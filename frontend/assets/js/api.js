@@ -1,6 +1,9 @@
 window.CapstoneApi = (() => {
+  const isLocalHost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const baseUrl = window.CAPSTONE_API_URL ||
-    `${window.location.protocol === "file:" ? "http://localhost:3000" : `${window.location.protocol}//${window.location.hostname}:3000`}/api`;
+    (window.location.protocol === "file:" || isLocalHost
+      ? "http://localhost:3000/api"
+      : "/api");
 
   function getToken() {
     return localStorage.getItem("capstoneToken");
@@ -79,6 +82,24 @@ window.CapstoneApi = (() => {
 document.addEventListener("DOMContentLoaded", () => {
   const pageName = window.location.pathname.split("/").pop() || "";
   const user = window.CapstoneApi.getUser();
+  const allowedPages = {
+    coordinator: ["dashboard.html", "panelists.html", "availability.html", "students.html", "rooms.html", "schedules.html", "conflicts.html", "publishing.html"],
+    panelist: ["panelist-dashboard.html", "panelist-availability.html", "panelist-print.html"],
+    student: ["student-schedule.html"],
+  };
+  const loginPage = pageName === "login.html";
+  if (!loginPage && user?.role && !allowedPages[user.role]?.includes(pageName)) {
+    const destination = {
+      coordinator: "dashboard.html",
+      panelist: "panelist-dashboard.html",
+      student: "student-schedule.html",
+    }[user.role];
+    const relativeDestination = window.location.pathname.includes("/pages/")
+      ? destination
+      : `pages/${destination}`;
+    window.location.replace(relativeDestination);
+    return;
+  }
   const inferredRole = pageName.startsWith("panelist")
     ? "panelist"
     : pageName.startsWith("student")
@@ -100,12 +121,11 @@ document.addEventListener("DOMContentLoaded", () => {
       { href: "students.html", label: "Student groups", icon: "graduation" },
       { href: "rooms.html", label: "Rooms", icon: "building" },
       { href: "schedules.html", label: "Schedules", icon: "clock" },
-      { href: "conflicts.html", label: "Conflict check", icon: "shield" },
       { href: "publishing.html", label: "Review & publish", icon: "send" },
     ],
     panelist: [
       { href: "panelist-dashboard.html", label: "My dashboard", icon: "grid" },
-      { href: "availability.html", label: "My availability", icon: "calendar" },
+      { href: "panelist-availability.html", label: "My availability", icon: "calendar" },
       { href: "panelist-print.html", label: "Print schedule", icon: "printer" },
     ],
     student: [

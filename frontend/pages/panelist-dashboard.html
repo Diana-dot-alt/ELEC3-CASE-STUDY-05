@@ -18,8 +18,8 @@
       };
     </script>
     <link rel="stylesheet" href="../assets/css/style.css" />
-    <script src="../assets/js/api.js" defer></script>
-    <script src="../assets/js/panelist-dashboard.js" defer></script>
+    <script src="../assets/js/api.js?v=2" defer></script>
+    <script src="../assets/js/panelist-dashboard.js?v=2" defer></script>
   </head>
   <body class="bg-slate-100 text-slate-800">
     <div class="dashboard-shell">
@@ -35,7 +35,7 @@
           <a class="sidebar-link is-active" href="panelist-dashboard.html" aria-current="page">Dashboard</a>
           <a class="sidebar-link" href="panelist-availability.html">My Availability</a>
           <a class="sidebar-link" href="panelist-print.html">Print Schedule</a>
-          <a class="sidebar-link" href="panelist-dashboard.html">My Schedule</a>
+          <a class="sidebar-link" href="panelist-dashboard.html#assignedSessions">My Schedule</a>
         </nav>
       </aside>
 
@@ -66,7 +66,7 @@
           <section class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 class="text-xl font-bold text-navy-900">Welcome, <span id="panelistName"></span></h2>
-              <p class="mt-1 text-sm text-slate-500">Review your availability and assigned defense sessions.</p>
+              <p class="mt-1 text-sm text-slate-500">Review your availability and published defense sessions assigned to you.</p>
             </div>
           </section>
 
@@ -103,11 +103,11 @@
             </div>
           </section>
 
-          <section class="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <section id="assignedSessions" class="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 class="font-bold text-navy-900">Assigned Defense Sessions</h3>
-                <p class="mt-1 text-xs text-slate-500">Upcoming and draft assignments</p>
+                <p class="mt-1 text-xs text-slate-500">Published sessions assigned to you</p>
               </div>
               <div class="flex flex-col gap-3 sm:flex-row">
                 <input
@@ -116,11 +116,6 @@
                   class="management-input sm:w-64"
                   placeholder="Search sessions..."
                 />
-                <select id="panelistScheduleStatus" class="management-select">
-                  <option value="All">All Statuses</option>
-                  <option value="Published">Published</option>
-                  <option value="Draft">Draft</option>
-                </select>
               </div>
             </div>
 
@@ -174,6 +169,10 @@
           <div class="sm:col-span-2">
             <dt class="text-xs font-bold uppercase text-slate-400">Group &amp; Project</dt>
             <dd id="panelistDetailProject" class="mt-1 text-slate-700"></dd>
+          </div>
+          <div class="sm:col-span-2">
+            <dt class="text-xs font-bold uppercase text-slate-400">Students in This Group</dt>
+            <dd id="panelistDetailStudents" class="mt-1 text-slate-700"></dd>
           </div>
           <div class="sm:col-span-2">
             <dt class="text-xs font-bold uppercase text-slate-400">Panelists</dt>

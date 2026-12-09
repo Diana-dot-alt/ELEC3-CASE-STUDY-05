@@ -1,5 +1,6 @@
 const tableBody = document.getElementById("scheduleTableBody");
 const searchInput = document.getElementById("scheduleSearch");
+const detailsModal = document.getElementById("scheduleDetailsModal");
 let schedules = [];
 
 function formatDate(value) {
@@ -26,10 +27,26 @@ function render(records) {
           <td class="px-5 py-4">${schedule.projectTitle}</td>
           <td class="px-5 py-4">${room}</td>
           <td class="px-5 py-4"><span class="status-badge status-${schedule.status.toLowerCase()}">${schedule.status}</span></td>
-          <td class="px-5 py-4"><button type="button" class="rounded-md border px-3 py-1.5 text-xs font-bold">View</button></td>
+          <td class="px-5 py-4"><button type="button" class="view-schedule rounded-md border px-3 py-1.5 text-xs font-bold" data-id="${schedule.id}">View</button></td>
         </tr>`;
       }).join("")
     : '<tr><td colspan="6" class="px-5 py-10 text-center text-sm text-slate-500">No defense schedules match your search.</td></tr>';
+}
+
+function openScheduleDetails(schedule) {
+  const groupName = schedule.studentGroup?.groupName || `Group ${schedule.studentGroupId}`;
+  document.getElementById("scheduleDetailTitle").textContent = `${groupName} Defense Schedule`;
+  document.getElementById("scheduleDetailGroup").textContent = groupName;
+  document.getElementById("scheduleDetailProject").textContent = schedule.projectTitle;
+  document.getElementById("scheduleDetailDateTime").textContent =
+    `${formatDate(schedule.defenseDate)} | ${formatTime(schedule.startTime)} - ${formatTime(schedule.endTime)}`;
+  document.getElementById("scheduleDetailRoom").textContent =
+    schedule.room?.name || `Room ${schedule.roomId}`;
+  document.getElementById("scheduleDetailPanelists").textContent =
+    schedule.panelists.map((panelist) => panelist.name).join(", ") || "No panelists assigned";
+  document.getElementById("scheduleDetailStatus").textContent =
+    schedule.status.charAt(0).toUpperCase() + schedule.status.slice(1);
+  detailsModal.classList.remove("is-hidden");
 }
 
 async function loadDashboard() {
@@ -45,6 +62,9 @@ async function loadDashboard() {
       ...schedule,
       studentGroup: groups.find((group) => group.id === schedule.studentGroupId),
       room: rooms.find((room) => room.id === schedule.roomId),
+      panelists: panelists.filter((panelist) =>
+        schedule.panelistIds.map(Number).includes(Number(panelist.id))
+      ),
     }));
     document.getElementById("totalPanelists").textContent = panelists.length;
     document.getElementById("totalGroups").textContent = groups.length;
@@ -59,6 +79,21 @@ async function loadDashboard() {
     tableBody.innerHTML = `<tr><td colspan="6" class="px-5 py-10 text-center text-red-600">${error.message}</td></tr>`;
   }
 }
+
+tableBody.addEventListener("click", (event) => {
+  const viewButton = event.target.closest(".view-schedule");
+  if (!viewButton) return;
+
+  const schedule = schedules.find((item) => item.id === Number(viewButton.dataset.id));
+  if (schedule) openScheduleDetails(schedule);
+});
+
+document.getElementById("closeScheduleDetails").addEventListener("click", () => {
+  detailsModal.classList.add("is-hidden");
+});
+detailsModal.addEventListener("click", (event) => {
+  if (event.target === detailsModal) detailsModal.classList.add("is-hidden");
+});
 
 searchInput.addEventListener("input", () => {
   const term = searchInput.value.trim().toLowerCase();

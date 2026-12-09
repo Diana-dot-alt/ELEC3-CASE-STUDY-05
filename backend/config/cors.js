@@ -7,7 +7,11 @@ const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5500")
 
 module.exports = cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (
+      !origin ||
+      allowedOrigins.includes(origin) ||
+      origin === process.env.RENDER_EXTERNAL_URL
+    ) {
       callback(null, true);
       return;
     }

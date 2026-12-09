@@ -5,6 +5,7 @@ jest.mock("../config/db", () => ({
 
 const pool = require("../config/db");
 const groupService = require("../services/groupService");
+const bcrypt = require("bcryptjs");
 const client = {
   query: jest.fn(),
   release: jest.fn(),
@@ -107,5 +108,79 @@ describe("student group status compatibility", () => {
       1,
       ["Maria Reyes", "John Cruz"],
     ]);
+  });
+
+  test("does not convert a coordinator account into a student account", async () => {
+    pool.query.mockResolvedValueOnce({ rowCount: 0, rows: [] });
+    client.query
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: 2 }],
+      })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({});
+
+    await expect(
+      groupService.createGroup({
+        groupName: "Team Beta",
+        projectTitle: "Campus App",
+        representativeName: "Rae Student",
+        representativeEmail: "coordinator@example.com",
+        members: ["Rae Student"],
+        status: "active",
+      })
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: "Representative email is already registered to a non-student account.",
+    });
+
+    expect(client.query.mock.calls[3][0]).toContain(
+      "WHERE users.role = 'student'"
+    );
+    expect(client.query.mock.calls[3][1]).toContain("coordinator@example.com");
+    expect(client.query).toHaveBeenCalledWith("ROLLBACK");
+  });
+
+  test("stores a supplied student account password as a bcrypt hash", async () => {
+    const createdGroup = {
+      ...group,
+      status: "active",
+    };
+    pool.query.mockResolvedValueOnce({ rowCount: 0, rows: [] });
+    client.query
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ rowCount: 1, rows: [createdGroup] })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 2 }] })
+      .mockResolvedValueOnce({});
+
+    await groupService.createGroup({
+      ...validInput,
+      status: "active",
+      members: ["Alex Santos"],
+      password: "A-secure-student-password",
+    });
+
+    const passwordHash = client.query.mock.calls[3][1][2];
+    expect(passwordHash).not.toBe("A-secure-student-password");
+    await expect(
+      bcrypt.compare("A-secure-student-password", passwordHash)
+    ).resolves.toBe(true);
+  });
+
+  test("rejects a supplied student account password shorter than eight characters", async () => {
+    await expect(
+      groupService.createGroup({
+        ...validInput,
+        password: "short",
+      })
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: "Invalid student group information.",
+    });
+
+    expect(pool.query).not.toHaveBeenCalled();
   });
 });

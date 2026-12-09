@@ -1,20 +1,20 @@
 const roomService = require("../services/roomService");
 const { sendSuccess } = require("../utils/apiResponse");
 
-function listRooms(req, res, next) {
+async function listRooms(req, res, next) {
   try {
     sendSuccess(
       res,
       200,
       "Rooms retrieved successfully.",
-      roomService.listRooms(req.query)
+      await roomService.listRooms(req.query)
     );
   } catch (error) {
     next(error);
   }
 }
 
-function getRoom(req, res, next) {
+async function getRoom(req, res, next) {
   const id = roomService.parsePositiveInteger(req.params.id);
 
   if (!id) {
@@ -23,22 +23,22 @@ function getRoom(req, res, next) {
   }
 
   try {
-    sendSuccess(res, 200, "Room retrieved successfully.", roomService.getRoomById(id));
+    sendSuccess(res, 200, "Room retrieved successfully.", await roomService.getRoomById(id));
   } catch (error) {
     next(error);
   }
 }
 
-function createRoom(req, res, next) {
+async function createRoom(req, res, next) {
   try {
-    const room = roomService.createRoom(req.body);
+    const room = await roomService.createRoom(req.body);
     sendSuccess(res, 201, "Room created successfully.", room);
   } catch (error) {
     next(error);
   }
 }
 
-function updateRoom(req, res, next) {
+async function updateRoom(req, res, next) {
   const id = roomService.parsePositiveInteger(req.params.id);
 
   if (!id) {
@@ -47,14 +47,14 @@ function updateRoom(req, res, next) {
   }
 
   try {
-    const room = roomService.updateRoom(id, req.body);
+    const room = await roomService.updateRoom(id, req.body);
     sendSuccess(res, 200, "Room updated successfully.", room);
   } catch (error) {
     next(error);
   }
 }
 
-function updateRoomStatus(req, res, next) {
+async function updateRoomStatus(req, res, next) {
   const id = roomService.parsePositiveInteger(req.params.id);
 
   if (!id) {
@@ -72,7 +72,7 @@ function updateRoomStatus(req, res, next) {
   }
 
   try {
-    const room = roomService.updateRoomStatus(id, req.body.status);
+    const room = await roomService.updateRoomStatus(id, req.body.status);
     sendSuccess(res, 200, "Room status updated successfully.", room);
   } catch (error) {
     next(error);

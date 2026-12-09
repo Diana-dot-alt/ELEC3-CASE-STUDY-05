@@ -173,6 +173,17 @@ html, body { margin: 0; min-height: 100%; }
 .management-modal-panel form > .form-notice {
   grid-column: 1 / -1;
 }
+.management-modal-panel form label.panelist-assignment-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #43566b;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
 .management-modal-panel form > div:has(textarea),
 .management-modal-panel form > div:has(#groupMembers),
 .management-modal-panel form > div:has(#projectTitle) {

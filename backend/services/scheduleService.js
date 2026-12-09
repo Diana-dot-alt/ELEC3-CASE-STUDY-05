@@ -89,7 +89,7 @@ async function validateScheduleInput(body) {
   }
 
   const groupResult = await pool.query(
-    `SELECT id, group_name AS "groupName", project_title AS "projectTitle"
+    `SELECT id, group_name AS "groupName", project_title AS "projectTitle", status
      FROM student_groups
      WHERE id = $1`,
     [studentGroupId]
@@ -97,6 +97,11 @@ async function validateScheduleInput(body) {
 
   if (groupResult.rowCount === 0) {
     throw new AppError("Selected student group does not exist.", 404);
+  }
+
+  const groupStatus = String(groupResult.rows[0].status || "").toLowerCase();
+  if (groupStatus && !["active", "approved"].includes(groupStatus)) {
+    throw new AppError("The selected student group is not eligible for scheduling.", 400);
   }
 
   const roomResult = await pool.query(

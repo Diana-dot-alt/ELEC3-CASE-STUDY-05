@@ -51,7 +51,7 @@ const panelistSelect = `
     u.full_name AS name,
     u.email,
     p.department,
-    p.specialization,
+    COALESCE(p.specialization, '') AS specialization,
     CASE
       WHEN u.is_active = TRUE THEN 'active'
       ELSE 'inactive'
@@ -292,9 +292,9 @@ async function getPublishedPanelistSchedule(user, panelistId) {
   const result = await pool.query(
     `SELECT
        ds.id,
-       ds.defense_date,
-       ds.start_time,
-       ds.end_time,
+       TO_CHAR(ds.defense_date, 'YYYY-MM-DD') AS defense_date,
+       TO_CHAR(ds.start_time, 'HH24:MI') AS start_time,
+       TO_CHAR(ds.end_time, 'HH24:MI') AS end_time,
        ds.status,
        r.id AS room_id,
        r.room_name,
@@ -302,7 +302,16 @@ async function getPublishedPanelistSchedule(user, panelistId) {
        sg.id AS group_id,
        sg.group_name,
        sg.representative AS representative_name,
-       sg.project_title
+       sg.project_title,
+       COALESCE(
+         ARRAY(
+           SELECT DISTINCT gm.student_name
+           FROM group_members gm
+           WHERE gm.group_id = sg.id
+           ORDER BY gm.student_name
+         ),
+         ARRAY[]::text[]
+       ) AS student_members
      FROM defense_schedules ds
      JOIN schedule_panelists sp ON sp.schedule_id = ds.id
      LEFT JOIN rooms r ON r.id = ds.room_id
@@ -329,7 +338,8 @@ async function getPublishedPanelistSchedule(user, panelistId) {
       ? {
           id: row.group_id,
           groupName: row.group_name,
-          representativeName: row.representative_name
+          representativeName: row.representative_name,
+          members: row.student_members || []
         }
       : null,
     projectTitle: row.project_title,
