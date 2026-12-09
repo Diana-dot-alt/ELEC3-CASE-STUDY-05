@@ -1,3 +1,4 @@
+
 const jwt = require("jsonwebtoken");
 
 function getJwtSecret() {
@@ -12,7 +13,7 @@ function generateToken(user) {
   const payload = {
     id: user.id,
     email: user.email,
-    role: user.role,
+    role: String(user.role || "").trim().toLowerCase(),
   };
 
   if (user.panelistId) {

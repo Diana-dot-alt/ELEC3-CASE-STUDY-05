@@ -56,14 +56,14 @@ html, body { margin: 0; min-height: 100%; }
   }
 
   #printScreenControls {
+    display: block !important;
+    width: 100%;
     min-height: auto;
   }
 
   #dashboardSidebar,
   #dashboardOverlay,
-  header,
-  #printScreenControls > main > div,
-  #printScreenControls > main > div > section:first-child,
+  #printScreenControls > main > header,
   #printScheduleButton,
   #menuButton {
     display: none !important;
@@ -71,14 +71,25 @@ html, body { margin: 0; min-height: 100%; }
 
   .dashboard-main {
     margin-left: 0 !important;
+    min-height: 0 !important;
+    width: 100% !important;
   }
 
   #printableSchedule {
     display: block !important;
     width: 100%;
+    max-width: none !important;
     border: 0;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  #printableSchedule > header {
+    display: block !important;
+  }
+
+  #printableSchedule .overflow-x-auto {
+    overflow: visible !important;
   }
 
   .print-table {
