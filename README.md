@@ -62,6 +62,17 @@ npm test
 
 The web service initializes the database schema on startup and serves both the frontend and `/api` from the same URL. Demo account passwords are documented above.
 
+## Deploy to Railway
+
+1. Push this repository to GitHub.
+2. In Railway, create a new project and choose **Deploy from GitHub repo**.
+3. Add a **PostgreSQL** service to the project.
+4. In the web service variables, add `DATABASE_URL=${{Postgres.DATABASE_URL}}`.
+5. Add `JWT_SECRET` with a long random value and set `JWT_EXPIRES_IN=8h`.
+6. Deploy the project and open the generated Railway domain.
+
+Railway uses the root `Dockerfile` and `railway.json`. The container serves the frontend and API from the same domain, and the server initializes the database schema on startup.
+
 ## API Areas
 
 - Authentication: `/api/auth`
