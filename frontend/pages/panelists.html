@@ -1,7 +1,462 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panelist Management</title><script src="https://cdn.tailwindcss.com"></script><script>tailwind.config={theme:{extend:{colors:{navy:{700:"#1e3a5f",800:"#172f4f",900:"#10243d"}}}}};</script><link rel="stylesheet" href="../assets/css/style.css"><script src="../assets/js/api.js" defer></script><script src="../assets/js/panelists.js" defer></script></head>
-<body class="bg-slate-100 text-slate-800"><div class="dashboard-shell"><div id="dashboardOverlay" class="dashboard-overlay" aria-hidden="true"></div><aside id="dashboardSidebar" class="dashboard-sidebar flex flex-col bg-navy-900 px-4 py-5 text-white"><p class="text-sm font-bold">Defense System</p><nav class="mt-8 space-y-1"><a class="sidebar-link" href="dashboard.html">Dashboard</a><a class="sidebar-link is-active" href="panelists.html">Panelists</a><a class="sidebar-link" href="availability.html">Availability</a><a class="sidebar-link" href="students.html">Student Groups</a></nav></aside>
-<main class="dashboard-main"><header class="sticky top-0 z-20 border-b bg-white px-4 py-3 sm:px-6"><div class="flex items-center justify-between"><div class="flex items-center gap-3"><button id="menuButton" type="button" class="h-10 rounded-lg border border-slate-200 px-3 text-slate-600 lg:hidden" aria-label="Open navigation" aria-controls="dashboardSidebar" aria-expanded="false">Menu</button><h1 class="text-xl font-bold text-navy-900">Panelist Management</h1></div><a href="../login.html" class="text-sm font-bold">Sign out</a></div></header><div class="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
-<section class="mb-6 flex items-end justify-between"><div><h2 class="text-xl font-bold text-navy-900">Panelists</h2><p id="panelistCount" class="text-sm text-slate-500"></p></div><button id="addPanelistButton" type="button" class="h-11 rounded-lg bg-navy-900 px-4 text-sm font-bold text-white">Add Panelist</button></section>
-<section class="overflow-hidden rounded-xl border bg-white"><div class="flex flex-col gap-3 border-b px-5 py-5 md:flex-row md:justify-between"><input id="panelistSearch" type="search" class="management-input md:w-80" placeholder="Search name, email, department, or specialization"><label class="flex items-center gap-2">Status<select id="statusFilter" class="management-select"><option>All</option><option>Active</option><option>Inactive</option></select></label></div><div class="overflow-x-auto"><table class="panelist-table w-full"><thead><tr class="bg-slate-50 text-left text-xs uppercase text-slate-500"><th class="px-5 py-3">Full Name</th><th>Email</th><th>Department</th><th>Specialization</th><th>Status</th><th>Actions</th></tr></thead><tbody id="panelistTableBody"></tbody></table></div></section></div></main></div>
-<div id="panelistModal" class="management-modal is-hidden" role="dialog"><div class="management-modal-panel"><div class="flex justify-between border-b px-6 py-5"><h2 id="panelistModalTitle" class="text-lg font-bold text-navy-900">Add Panelist</h2><button id="closePanelistModal" type="button">Close</button></div><form id="panelistForm" novalidate class="px-6 py-5"><div id="panelistFormNotice" class="hidden"></div><div class="mb-4"><label for="panelistName">Full Name</label><input id="panelistName" class="management-input"><p id="panelistNameError" class="text-xs text-red-600"></p></div><div class="mb-4"><label for="panelistEmail">Email Address</label><input id="panelistEmail" type="email" class="management-input"><p id="panelistEmailError" class="text-xs text-red-600"></p></div><div class="mb-4"><label for="panelistDepartment">Department</label><input id="panelistDepartment" class="management-input"><p id="panelistDepartmentError" class="text-xs text-red-600"></p></div><div id="panelistSpecializationField" class="mb-4"><label for="panelistSpecialization">Specialization</label><input id="panelistSpecialization" class="management-input"><p id="panelistSpecializationError" class="text-xs text-red-600"></p></div><div class="mb-6"><label for="panelistStatus">Account Status</label><select id="panelistStatus" class="management-select w-full"><option>Active</option><option>Inactive</option></select></div><div class="flex justify-end gap-3"><button id="cancelPanelistModal" type="button" class="rounded-lg border px-4 py-2">Cancel</button><button type="submit" class="rounded-lg bg-navy-900 px-4 py-2 text-white">Save Panelist</button></div></form></div></div>
-</body></html>
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panelist Management</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              700: "#1e3a5f",
+              800: "#172f4f",
+              900: "#10243d"
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <link rel="stylesheet" href="../assets/css/style.css">
+
+  <script src="../assets/js/api.js" defer></script>
+  <script src="../assets/js/panelists.js" defer></script>
+</head>
+
+<body class="bg-slate-100 text-slate-800">
+
+<div class="dashboard-shell">
+
+  <!-- MOBILE OVERLAY -->
+  <div
+    id="dashboardOverlay"
+    class="dashboard-overlay"
+    aria-hidden="true">
+  </div>
+
+  <!-- SIDEBAR -->
+  <aside
+    id="dashboardSidebar"
+    class="dashboard-sidebar flex flex-col bg-navy-900 px-4 py-5 text-white">
+
+    <p class="text-sm font-bold">Defense System</p>
+
+    <nav class="mt-8 space-y-1">
+
+      <a class="sidebar-link" href="dashboard.html">
+        Dashboard
+      </a>
+
+      <a class="sidebar-link is-active" href="panelists.html">
+        Panelists
+      </a>
+
+      <a class="sidebar-link" href="availability.html">
+        Availability
+      </a>
+
+      <a class="sidebar-link" href="students.html">
+        Student Groups
+      </a>
+
+    </nav>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="dashboard-main">
+
+    <!-- HEADER -->
+    <header class="sticky top-0 z-20 border-b bg-white px-4 py-3 sm:px-6">
+
+      <div class="flex items-center justify-between">
+
+        <div class="flex items-center gap-3">
+
+          <button
+            id="menuButton"
+            type="button"
+            class="h-10 rounded-lg border border-slate-200 px-3 text-slate-600 lg:hidden"
+            aria-label="Open navigation"
+            aria-controls="dashboardSidebar"
+            aria-expanded="false">
+
+            Menu
+
+          </button>
+
+          <h1 class="text-xl font-bold text-navy-900">
+            Panelist Management
+          </h1>
+
+        </div>
+
+        <a
+          href="../login.html"
+          class="text-sm font-bold">
+
+          Sign out
+
+        </a>
+
+      </div>
+    </header>
+
+    <!-- PAGE CONTENT -->
+    <div class="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
+
+      <!-- PAGE TITLE AND ADD BUTTON -->
+      <section class="mb-6 flex items-end justify-between">
+
+        <div>
+
+          <h2 class="text-xl font-bold text-navy-900">
+            Panelists
+          </h2>
+
+          <p
+            id="panelistCount"
+            class="text-sm text-slate-500">
+
+            Loading panelists...
+
+          </p>
+
+        </div>
+
+        <button
+          id="addPanelistButton"
+          type="button"
+          class="h-11 rounded-lg bg-navy-900 px-4 text-sm font-bold text-white hover:bg-navy-800">
+
+          Add Panelist
+
+        </button>
+
+      </section>
+
+      <!-- PANELIST TABLE -->
+      <section class="overflow-hidden rounded-xl border bg-white">
+
+        <!-- SEARCH AND FILTER -->
+        <div class="flex flex-col gap-3 border-b px-5 py-5 md:flex-row md:justify-between">
+
+          <input
+            id="panelistSearch"
+            type="search"
+            class="management-input md:w-80"
+            placeholder="Search name, email, department, or specialization"
+            aria-label="Search panelists">
+
+          <label class="flex items-center gap-2">
+
+            <span>Status</span>
+
+            <select
+              id="statusFilter"
+              class="management-select">
+
+              <option value="all">All</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+
+            </select>
+
+          </label>
+
+        </div>
+
+        <!-- TABLE -->
+        <div class="overflow-x-auto">
+
+          <table class="panelist-table w-full">
+
+            <thead>
+
+              <tr class="bg-slate-50 text-left text-xs uppercase text-slate-500">
+
+                <th class="px-5 py-3">Full Name</th>
+                <th class="px-5 py-3">Email</th>
+                <th class="px-5 py-3">Department</th>
+                <th class="px-5 py-3">Specialization</th>
+                <th class="px-5 py-3">Status</th>
+                <th class="px-5 py-3">Actions</th>
+
+              </tr>
+
+            </thead>
+
+            <tbody id="panelistTableBody">
+
+              <tr>
+                <td
+                  colspan="6"
+                  class="px-5 py-10 text-center text-slate-500">
+
+                  Loading panelists...
+
+                </td>
+              </tr>
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </section>
+
+    </div>
+
+  </main>
+
+</div>
+
+
+<!-- ================================= -->
+<!-- ADD / EDIT PANELIST MODAL -->
+<!-- ================================= -->
+
+<div
+  id="panelistModal"
+  class="management-modal is-hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="panelistModalTitle">
+
+  <div class="management-modal-panel">
+
+    <!-- MODAL HEADER -->
+    <div class="flex justify-between border-b px-6 py-5">
+
+      <h2
+        id="panelistModalTitle"
+        class="text-lg font-bold text-navy-900">
+
+        Add Panelist
+
+      </h2>
+
+      <button
+        id="closePanelistModal"
+        type="button"
+        class="text-sm font-bold text-slate-500 hover:text-slate-900">
+
+        Close
+
+      </button>
+
+    </div>
+
+
+    <!-- PANELIST FORM -->
+    <form
+      id="panelistForm"
+      novalidate
+      class="px-6 py-5">
+
+      <!-- FORM ERROR NOTICE -->
+      <div
+        id="panelistFormNotice"
+        class="hidden mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
+        role="alert">
+      </div>
+
+
+      <!-- FULL NAME -->
+      <div class="mb-4">
+
+        <label
+          for="panelistName"
+          class="mb-1 block text-sm font-semibold">
+
+          Full Name
+
+        </label>
+
+        <input
+          id="panelistName"
+          type="text"
+          class="management-input"
+          placeholder="Enter full name"
+          autocomplete="name">
+
+        <p
+          id="panelistNameError"
+          class="text-xs text-red-600">
+        </p>
+
+      </div>
+
+
+      <!-- EMAIL -->
+      <div class="mb-4">
+
+        <label
+          for="panelistEmail"
+          class="mb-1 block text-sm font-semibold">
+
+          Email Address
+
+        </label>
+
+        <input
+          id="panelistEmail"
+          type="email"
+          class="management-input"
+          placeholder="Enter email address"
+          autocomplete="email">
+
+        <p
+          id="panelistEmailError"
+          class="text-xs text-red-600">
+        </p>
+
+      </div>
+
+
+      <!-- PASSWORD -->
+      <!-- ADD MODE ONLY -->
+      <div
+        id="panelistPasswordField"
+        class="mb-4">
+
+        <label
+          for="panelistPassword"
+          class="mb-1 block text-sm font-semibold">
+
+          Password
+
+        </label>
+
+        <input
+          id="panelistPassword"
+          type="password"
+          minlength="8"
+          autocomplete="new-password"
+          placeholder="Minimum 8 characters"
+          class="management-input">
+
+        <p
+          id="panelistPasswordError"
+          class="text-xs text-red-600">
+        </p>
+
+        <p class="mt-1 text-xs text-slate-500">
+          Password must contain at least 8 characters.
+        </p>
+
+      </div>
+
+
+      <!-- DEPARTMENT -->
+      <div class="mb-4">
+
+        <label
+          for="panelistDepartment"
+          class="mb-1 block text-sm font-semibold">
+
+          Department
+
+        </label>
+
+        <input
+          id="panelistDepartment"
+          type="text"
+          class="management-input"
+          placeholder="Enter department">
+
+        <p
+          id="panelistDepartmentError"
+          class="text-xs text-red-600">
+        </p>
+
+      </div>
+
+
+      <!-- SPECIALIZATION -->
+      <div
+        id="panelistSpecializationField"
+        class="mb-4">
+
+        <label
+          for="panelistSpecialization"
+          class="mb-1 block text-sm font-semibold">
+
+          Specialization
+
+        </label>
+
+        <input
+          id="panelistSpecialization"
+          type="text"
+          class="management-input"
+          placeholder="Enter specialization">
+
+        <p
+          id="panelistSpecializationError"
+          class="text-xs text-red-600">
+        </p>
+
+      </div>
+
+
+      <!-- ACCOUNT STATUS -->
+      <div class="mb-6">
+
+        <label
+          for="panelistStatus"
+          class="mb-1 block text-sm font-semibold">
+
+          Account Status
+
+        </label>
+
+        <select
+          id="panelistStatus"
+          class="management-select w-full">
+
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+
+        </select>
+
+      </div>
+
+
+      <!-- FORM BUTTONS -->
+      <div class="flex justify-end gap-3">
+
+        <button
+          id="cancelPanelistModal"
+          type="button"
+          class="rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-slate-50">
+
+          Cancel
+
+        </button>
+
+        <button
+          type="submit"
+          class="rounded-lg bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-800">
+
+          Save Panelist
+
+        </button>
+
+      </div>
+
+    </form>
+
+  </div>
+
+</div>
+
+</body>
+</html>

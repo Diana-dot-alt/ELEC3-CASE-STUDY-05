@@ -1,83 +1,106 @@
+
+const bcrypt = require("bcryptjs");
 const panelistService = require("../services/panelistService");
 const { sendSuccess } = require("../utils/apiResponse");
+const AppError = require("../utils/AppError");
 
 function parseId(value) {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-function listPanelists(req, res) {
-  const panelists = panelistService.listPanelists(req.query);
-  sendSuccess(res, 200, "Panelists retrieved successfully.", panelists);
-}
-
-function getPanelist(req, res, next) {
-  const id = parseId(req.params.id);
-
-  if (!id) {
-    next({ statusCode: 400, message: "Panelist ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function listPanelists(req, res, next) {
   try {
-    sendSuccess(res, 200, "Panelist retrieved successfully.", panelistService.getPanelistById(id));
+    const panelists = await panelistService.listPanelists(req.query);
+    sendSuccess(res, 200, "Panelists retrieved successfully.", panelists);
   } catch (error) {
     next(error);
   }
 }
 
-function createPanelist(req, res, next) {
+async function getPanelist(req, res, next) {
   try {
-    const panelist = panelistService.createPanelist(req.body);
+    const id = parseId(req.params.id);
+
+    if (!id) {
+      throw new AppError("Panelist ID must be a positive integer.", 400);
+    }
+
+    const panelist = await panelistService.getPanelistById(id);
+    sendSuccess(res, 200, "Panelist retrieved successfully.", panelist);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function createPanelist(req, res, next) {
+  try {
+    const { password, ...panelistData } = req.body;
+
+    if (typeof password !== "string" || password.length < 8) {
+      throw new AppError("Password must be at least 8 characters.", 400);
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const panelist = await panelistService.createPanelist({
+      ...panelistData,
+      passwordHash
+    });
+
     sendSuccess(res, 201, "Panelist created successfully.", panelist);
   } catch (error) {
     next(error);
   }
 }
 
-function updatePanelist(req, res, next) {
-  const id = parseId(req.params.id);
-
-  if (!id) {
-    next({ statusCode: 400, message: "Panelist ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function updatePanelist(req, res, next) {
   try {
-    const panelist = panelistService.updatePanelist(id, req.body);
+    const id = parseId(req.params.id);
+
+    if (!id) {
+      throw new AppError("Panelist ID must be a positive integer.", 400);
+    }
+
+    const panelist = await panelistService.updatePanelist(id, req.body);
     sendSuccess(res, 200, "Panelist updated successfully.", panelist);
   } catch (error) {
     next(error);
   }
 }
 
-function deactivatePanelist(req, res, next) {
-  const id = parseId(req.params.id);
-
-  if (!id) {
-    next({ statusCode: 400, message: "Panelist ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function deactivatePanelist(req, res, next) {
   try {
-    const panelist = panelistService.deactivatePanelist(id);
+    const id = parseId(req.params.id);
+
+    if (!id) {
+      throw new AppError("Panelist ID must be a positive integer.", 400);
+    }
+
+    const panelist = await panelistService.deactivatePanelist(id);
     sendSuccess(res, 200, "Panelist deactivated successfully.", panelist);
   } catch (error) {
     next(error);
   }
 }
 
-function getPanelistSchedule(req, res, next) {
-  const id = parseId(req.params.id);
-
-  if (!id) {
-    next({ statusCode: 400, message: "Panelist ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function getPanelistSchedule(req, res, next) {
   try {
-    const schedule = panelistService.getPublishedPanelistSchedule(req.user, id);
-    sendSuccess(res, 200, "Panelist published schedule retrieved successfully.", schedule);
+    const id = parseId(req.params.id);
+
+    if (!id) {
+      throw new AppError("Panelist ID must be a positive integer.", 400);
+    }
+
+    const schedule =
+      await panelistService.getPublishedPanelistSchedule(req.user, id);
+
+    sendSuccess(
+      res,
+      200,
+      "Panelist published schedule retrieved successfully.",
+      schedule
+    );
   } catch (error) {
     next(error);
   }
@@ -89,5 +112,5 @@ module.exports = {
   createPanelist,
   updatePanelist,
   deactivatePanelist,
-  getPanelistSchedule,
+  getPanelistSchedule
 };

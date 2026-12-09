@@ -1,108 +1,210 @@
+
 const scheduleService = require("../services/scheduleService");
 const { sendSuccess } = require("../utils/apiResponse");
+const AppError = require("../utils/AppError");
 
-function listSchedules(req, res, next) {
+// ==========================================
+// 1. LIST ALL SCHEDULES
+// ==========================================
+
+async function listSchedules(req, res, next) {
   try {
-    const schedules = scheduleService.listSchedules(req.query);
-    sendSuccess(res, 200, "Defense schedules retrieved successfully.", schedules);
+    const schedules = await scheduleService.listSchedules(req.query);
+
+    sendSuccess(
+      res,
+      200,
+      "Defense schedules retrieved successfully.",
+      schedules
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function getSchedule(req, res, next) {
-  const id = scheduleService.parsePositiveInteger(req.params.id);
+// ==========================================
+// 2. GET SINGLE SCHEDULE
+// ==========================================
 
-  if (!id) {
-    next({ statusCode: 400, message: "Schedule ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function getSchedule(req, res, next) {
   try {
-    sendSuccess(res, 200, "Defense schedule retrieved successfully.",
-      scheduleService.getScheduleById(id));
+    const id = scheduleService.parsePositiveInteger(req.params.id);
+
+    if (!id) {
+      throw new AppError(
+        "Schedule ID must be a positive integer.",
+        400
+      );
+    }
+
+    const schedule = await scheduleService.getScheduleById(id);
+
+    sendSuccess(
+      res,
+      200,
+      "Defense schedule retrieved successfully.",
+      schedule
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function createSchedule(req, res, next) {
+// ==========================================
+// 3. CREATE SCHEDULE
+// ==========================================
+
+async function createSchedule(req, res, next) {
   try {
-    const schedule = scheduleService.createSchedule(req.body);
-    sendSuccess(res, 201, "Defense schedule created successfully.", schedule);
+  const schedule = await scheduleService.createSchedule(
+  req.body,
+  req.user.id
+);
+
+    sendSuccess(
+      res,
+      201,
+      "Defense schedule created successfully.",
+      schedule
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function checkScheduleConflicts(req, res, next) {
+// ==========================================
+// 4. CHECK SCHEDULE CONFLICTS
+// ==========================================
+
+async function checkScheduleConflicts(req, res, next) {
   try {
-    const schedule = scheduleService.checkScheduleConflicts(req.body);
-    sendSuccess(res, 200, "No scheduling conflicts detected.", {
-      valid: true,
-      schedule,
-    });
+    const schedule = await scheduleService.checkScheduleConflicts(
+      req.body
+    );
+
+    sendSuccess(
+      res,
+      200,
+      "No scheduling conflicts detected.",
+      {
+        valid: true,
+        schedule
+      }
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function updateSchedule(req, res, next) {
-  const id = scheduleService.parsePositiveInteger(req.params.id);
+// ==========================================
+// 5. UPDATE SCHEDULE
+// ==========================================
 
-  if (!id) {
-    next({ statusCode: 400, message: "Schedule ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function updateSchedule(req, res, next) {
   try {
-    const schedule = scheduleService.updateSchedule(id, req.body);
-    sendSuccess(res, 200, "Defense schedule updated successfully.", schedule);
+    const id = scheduleService.parsePositiveInteger(req.params.id);
+
+    if (!id) {
+      throw new AppError(
+        "Schedule ID must be a positive integer.",
+        400
+      );
+    }
+
+    const schedule = await scheduleService.updateSchedule(
+      id,
+      req.body
+    );
+
+    sendSuccess(
+      res,
+      200,
+      "Defense schedule updated successfully.",
+      schedule
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function cancelSchedule(req, res, next) {
-  const id = scheduleService.parsePositiveInteger(req.params.id);
+// ==========================================
+// 6. CANCEL SCHEDULE
+// ==========================================
 
-  if (!id) {
-    next({ statusCode: 400, message: "Schedule ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function cancelSchedule(req, res, next) {
   try {
-    const schedule = scheduleService.cancelSchedule(id);
-    sendSuccess(res, 200, "Defense schedule cancelled successfully.", schedule);
+    const id = scheduleService.parsePositiveInteger(req.params.id);
+
+    if (!id) {
+      throw new AppError(
+        "Schedule ID must be a positive integer.",
+        400
+      );
+    }
+
+    const schedule = await scheduleService.cancelSchedule(id);
+
+    sendSuccess(
+      res,
+      200,
+      "Defense schedule cancelled successfully.",
+      schedule
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function listPendingSchedules(req, res, next) {
+// ==========================================
+// 7. LIST PENDING SCHEDULES
+// ==========================================
+
+async function listPendingSchedules(req, res, next) {
   try {
-    const schedules = scheduleService.listPendingSchedules();
-    sendSuccess(res, 200, "Pending draft schedules retrieved successfully.", schedules);
+    const schedules = await scheduleService.listPendingSchedules();
+
+    sendSuccess(
+      res,
+      200,
+      "Pending draft schedules retrieved successfully.",
+      schedules
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function publishSchedule(req, res, next) {
-  const id = scheduleService.parsePositiveInteger(req.params.id);
+// ==========================================
+// 8. PUBLISH SCHEDULE
+// ==========================================
 
-  if (!id) {
-    next({ statusCode: 400, message: "Schedule ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function publishSchedule(req, res, next) {
   try {
-    const schedule = scheduleService.publishSchedule(id);
-    sendSuccess(res, 200, "Defense schedule published successfully.", schedule);
+    const id = scheduleService.parsePositiveInteger(req.params.id);
+
+    if (!id) {
+      throw new AppError(
+        "Schedule ID must be a positive integer.",
+        400
+      );
+    }
+
+    const schedule = await scheduleService.publishSchedule(id);
+
+    sendSuccess(
+      res,
+      200,
+      "Defense schedule published successfully.",
+      schedule
+    );
   } catch (error) {
     next(error);
   }
 }
+
+// ==========================================
+// 9. EXPORT CONTROLLER FUNCTIONS
+// ==========================================
 
 module.exports = {
   listSchedules,
@@ -112,5 +214,5 @@ module.exports = {
   updateSchedule,
   cancelSchedule,
   listPendingSchedules,
-  publishSchedule,
+  publishSchedule
 };

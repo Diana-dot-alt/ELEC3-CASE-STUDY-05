@@ -1,266 +1,400 @@
-const collections = require("../data/collections");
+
+const pool = require("../config/db");
 const AppError = require("../utils/AppError");
-const { validateScheduleConflicts } = require("./conflictService");
+const {
+  validateScheduleConflicts,
+} = require("./conflictService");
 
-function getNextId(records) {
-  if (records.length === 0) {
-    return 1;
+function parsePositiveInteger(value, fieldName = "ID") {
+  const number = Number(value);
+
+  if (!Number.isInteger(number) || number <= 0) {
+    throw new AppError(`Invalid ${fieldName}.`, 400);
   }
 
-  return Math.max(...records.map((record) => record.id)) + 1;
+  return number;
 }
 
-function parsePositiveInteger(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
-
+// Updated date validation: avoids timezone conversion issues.
 function isValidDate(value) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
+  if (typeof value !== "string") return false;
 
-  const [year, month, day] = value.split("-").map(Number);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
   const date = new Date(Date.UTC(year, month - 1, day));
 
-  return date.getUTCFullYear() === year &&
+  return (
+    date.getUTCFullYear() === year &&
     date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day;
+    date.getUTCDate() === day
+  );
 }
 
 function isValidTime(value) {
   return typeof value === "string" &&
-    /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+    /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value);
 }
 
-function findScheduleById(id) {
-  const schedule = collections.schedules.find((record) => record.id === id);
-
-  if (!schedule) {
-    throw new AppError("Defense schedule not found.", 404);
-  }
-
-  return schedule;
+function normalizeTime(value) {
+  return value.length === 5 ? `${value}:00` : value;
 }
 
-function validateScheduleInput(body) {
-  const errors = [];
-
+async function validateScheduleInput(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new AppError("Invalid defense schedule information.", 400, [
       "Request body must be a JSON object",
     ]);
   }
 
-  const groupId = parsePositiveInteger(body.studentGroupId);
-  const roomId = parsePositiveInteger(body.roomId);
+  const studentGroupId = parsePositiveInteger(body.studentGroupId, "student group ID");
+  const roomId = parsePositiveInteger(body.roomId, "room ID");
 
-  if (groupId === null) {
-    errors.push("studentGroupId must be a positive integer");
+  const defenseDate = body.defenseDate;
+  const startTime = body.startTime;
+  const endTime = body.endTime;
+
+  if (!isValidDate(defenseDate)) {
+    throw new AppError("Enter a valid defense date.", 400);
   }
 
-  if (!isValidDate(body.defenseDate)) {
-    errors.push("defenseDate must be a valid date in YYYY-MM-DD format");
+  if (!isValidTime(startTime) || !isValidTime(endTime)) {
+    throw new AppError("Enter valid start and end times.", 400);
   }
 
-  if (!isValidTime(body.startTime)) {
-    errors.push("startTime must be a valid time in HH:mm format");
-  }
+  const normalizedStart = normalizeTime(startTime);
+  const normalizedEnd = normalizeTime(endTime);
 
-  if (!isValidTime(body.endTime)) {
-    errors.push("endTime must be a valid time in HH:mm format");
-  }
-
-  if (isValidTime(body.startTime) && isValidTime(body.endTime) &&
-      body.endTime <= body.startTime) {
-    errors.push("endTime must be later than startTime");
-  }
-
-  if (roomId === null) {
-    errors.push("roomId must be a positive integer");
+  if (normalizedEnd <= normalizedStart) {
+    throw new AppError("End time must be later than start time.", 400);
   }
 
   if (!Array.isArray(body.panelistIds) || body.panelistIds.length === 0) {
-    errors.push("panelistIds must be a non-empty array");
-  } else if (body.panelistIds.some((id) => parsePositiveInteger(id) === null)) {
-    errors.push("panelistIds must contain positive integers");
-  } else if (new Set(body.panelistIds.map(Number)).size !== body.panelistIds.length) {
-    errors.push("panelistIds must not contain duplicates");
+    throw new AppError("Select at least one panelist.", 400);
   }
 
-  if (body.projectTitle !== undefined &&
-      (typeof body.projectTitle !== "string" || body.projectTitle.trim() === "")) {
-    errors.push("projectTitle must be a non-empty string");
+  const panelistIds = body.panelistIds.map((id) =>
+    parsePositiveInteger(id, "panelist ID")
+  );
+
+  if (new Set(panelistIds).size !== panelistIds.length) {
+    throw new AppError("Invalid defense schedule information.", 400, [
+      "panelistIds must not contain duplicates",
+    ]);
   }
 
-  if (body.status !== undefined && !["draft", "cancelled"].includes(body.status)) {
-    errors.push("status must be draft or cancelled");
+  const groupResult = await pool.query(
+    `SELECT id, group_name AS "groupName", project_title AS "projectTitle"
+     FROM student_groups
+     WHERE id = $1`,
+    [studentGroupId]
+  );
+
+  if (groupResult.rowCount === 0) {
+    throw new AppError("Selected student group does not exist.", 404);
   }
 
-  if (errors.length > 0) {
-    throw new AppError("Invalid defense schedule information.", 400, errors);
+  const roomResult = await pool.query(
+    `SELECT id, room_name AS name
+     FROM rooms
+     WHERE id = $1 AND is_active = TRUE`,
+    [roomId]
+  );
+
+  if (roomResult.rowCount === 0) {
+    throw new AppError("Selected room does not exist or is inactive.", 400);
   }
 
-  const group = collections.studentGroups.find((item) => item.id === groupId);
-  if (!group) {
-    throw new AppError("Student group not found.", 404);
+  const panelistResult = await pool.query(
+    `SELECT p.id
+     FROM panelists p
+     JOIN users u ON u.id = p.user_id
+     WHERE p.id = ANY($1::integer[])
+       AND u.role = 'panelist'
+       AND u.is_active = TRUE`,
+    [panelistIds]
+  );
+
+  if (panelistResult.rowCount !== panelistIds.length) {
+    throw new AppError("One or more selected panelists do not exist or are inactive.", 400);
   }
-
-  const room = collections.rooms.find((item) => item.id === roomId);
-  if (!room) {
-    throw new AppError("Room not found.", 404);
-  }
-
-  if (room.status !== "active") {
-    throw new AppError("Room is unavailable.", 400);
-  }
-
-  const panelistIds = body.panelistIds.map(Number);
-  const panelists = panelistIds.map((id) => {
-    const panelist = collections.panelists.find((item) => item.id === id);
-
-    if (!panelist) {
-      throw new AppError("Assigned panelist not found.", 404);
-    }
-
-    if (panelist.status !== "active") {
-      throw new AppError("Assigned panelist is inactive.", 400);
-    }
-
-    return panelist;
-  });
 
   return {
-    studentGroupId: groupId,
-    projectTitle: body.projectTitle?.trim() || group.projectTitle,
-    defenseDate: body.defenseDate,
-    startTime: body.startTime,
-    endTime: body.endTime,
+    studentGroupId,
+    projectTitle: groupResult.rows[0].projectTitle,
+    defenseDate,
+    startTime: normalizedStart,
+    endTime: normalizedEnd,
     roomId,
+    defenseType: body.defenseType || null,
     panelistIds,
   };
 }
 
-function listSchedules(query) {
-  let records = [...collections.schedules];
+async function getScheduleRows(whereClause = "", values = []) {
+  const result = await pool.query(
+    `SELECT
+        ds.id,
+        ds.group_id AS "studentGroupId",
+        sg.group_name AS "groupName",
+        sg.project_title AS "projectTitle",
+        ds.room_id AS "roomId",
+        r.room_name AS "roomName",
+        TO_CHAR(ds.defense_date, 'YYYY-MM-DD') AS "defenseDate",
+        TO_CHAR(ds.start_time, 'HH24:MI') AS "startTime",
+        TO_CHAR(ds.end_time, 'HH24:MI') AS "endTime",
+        ds.defense_type AS "defenseType",
+        COALESCE(ds.status, 'draft') AS status,
+        COALESCE(
+          ARRAY_AGG(DISTINCT sp.panelist_id)
+            FILTER (WHERE sp.panelist_id IS NOT NULL),
+          ARRAY[]::integer[]
+        ) AS "panelistIds"
+     FROM defense_schedules ds
+     JOIN student_groups sg ON sg.id = ds.group_id
+     JOIN rooms r ON r.id = ds.room_id
+     LEFT JOIN schedule_panelists sp ON sp.schedule_id = ds.id
+     ${whereClause}
+     GROUP BY ds.id, sg.group_name, sg.project_title, r.room_name
+     ORDER BY ds.defense_date, ds.start_time`,
+    values
+  );
+
+  return result.rows.map((row) => ({
+    ...row,
+    id: Number(row.id),
+    studentGroupId: Number(row.studentGroupId),
+    roomId: Number(row.roomId),
+    panelistIds: row.panelistIds.map(Number),
+  }));
+}
+
+async function listSchedules(query = {}) {
+  const conditions = [];
+  const values = [];
+
+  function addCondition(sql, value) {
+    values.push(value);
+    conditions.push(sql.replace("?", `$${values.length}`));
+  }
 
   if (query.date) {
-    records = records.filter((schedule) => schedule.defenseDate === query.date);
+    addCondition("ds.defense_date = ?::date", query.date);
   }
 
   if (query.roomId) {
-    const roomId = parsePositiveInteger(query.roomId);
-    if (roomId === null) {
-      throw new AppError("roomId must be a positive integer.", 400);
-    }
-    records = records.filter((schedule) => schedule.roomId === roomId);
-  }
-
-  if (query.panelistId) {
-    const panelistId = parsePositiveInteger(query.panelistId);
-    if (panelistId === null) {
-      throw new AppError("panelistId must be a positive integer.", 400);
-    }
-    records = records.filter((schedule) =>
-      schedule.panelistIds.includes(panelistId)
-    );
+    addCondition("ds.room_id = ?::integer", parsePositiveInteger(query.roomId, "room ID"));
   }
 
   if (query.status) {
-    if (!["draft", "published", "cancelled"].includes(query.status)) {
-      throw new AppError("status must be draft, published, or cancelled.", 400);
+    const status = String(query.status).toLowerCase();
+
+    if (!["draft", "published", "cancelled"].includes(status)) {
+      throw new AppError(
+        "status must be draft, published, or cancelled.",
+        400
+      );
     }
-    records = records.filter((schedule) => schedule.status === query.status);
+
+    addCondition("ds.status = ?", status);
   }
 
-  return records.sort((first, second) =>
-    `${first.defenseDate} ${first.startTime}`.localeCompare(
-      `${second.defenseDate} ${second.startTime}`
-    )
-  );
+  if (query.panelistId) {
+    const panelistId = parsePositiveInteger(query.panelistId, "panelist ID");
+    values.push(panelistId);
+    conditions.push(
+      `EXISTS (
+        SELECT 1 FROM schedule_panelists filter_sp
+        WHERE filter_sp.schedule_id = ds.id
+          AND filter_sp.panelist_id = $${values.length}
+      )`
+    );
+  }
+
+  const whereClause = conditions.length
+    ? `WHERE ${conditions.join(" AND ")}`
+    : "";
+
+  return getScheduleRows(whereClause, values);
 }
 
-function getScheduleById(id) {
-  return findScheduleById(id);
+async function getScheduleById(id) {
+  const scheduleId = parsePositiveInteger(id, "schedule ID");
+  const rows = await getScheduleRows("WHERE ds.id = $1", [scheduleId]);
+
+  if (rows.length === 0) {
+    throw new AppError("Defense schedule not found.", 404);
+  }
+
+  return rows[0];
 }
 
-function createSchedule(body) {
-  const input = validateScheduleInput(body);
-  validateScheduleConflicts(input);
-
-  const timestamp = new Date().toISOString();
-  const schedule = {
-    id: getNextId(collections.schedules),
-    ...input,
-    status: "draft",
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
-
-  collections.schedules.push(schedule);
-  return schedule;
+async function checkScheduleConflicts(body) {
+  const proposed = await validateScheduleInput(body);
+  await validateScheduleConflicts(proposed);
+  return proposed;
 }
 
-function checkScheduleConflicts(body) {
-  const input = validateScheduleInput(body);
-  validateScheduleConflicts(input);
-  return input;
+async function createSchedule(body, userId) {
+  const data = await validateScheduleInput(body);
+  await validateScheduleConflicts(data);
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const result = await client.query(
+      `INSERT INTO defense_schedules
+        (group_id, room_id, defense_date, start_time, end_time, defense_type, status, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, 'draft', $7)
+       RETURNING id`,
+      [
+        data.studentGroupId,
+        data.roomId,
+        data.defenseDate,
+        data.startTime,
+        data.endTime,
+        data.defenseType,
+        userId || null,
+      ]
+    );
+
+    const scheduleId = result.rows[0].id;
+
+    for (const panelistId of data.panelistIds) {
+      await client.query(
+        `INSERT INTO schedule_panelists (schedule_id, panelist_id)
+         VALUES ($1, $2)`,
+        [scheduleId, panelistId]
+      );
+    }
+
+    await client.query("COMMIT");
+    return getScheduleById(scheduleId);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
-function updateSchedule(id, body) {
-  const schedule = findScheduleById(id);
+async function updateSchedule(id, body) {
+  const scheduleId = parsePositiveInteger(id, "schedule ID");
+  const existing = await getScheduleById(scheduleId);
 
-  if (schedule.status !== "draft") {
+  if (existing.status !== "draft") {
     throw new AppError("Only draft schedules can be edited.", 400);
   }
 
-  const input = validateScheduleInput(body);
-  validateScheduleConflicts(input, id);
+  const data = await validateScheduleInput(body);
+  await validateScheduleConflicts(data, scheduleId);
 
-  Object.assign(schedule, input, {
-    status: "draft",
-    updatedAt: new Date().toISOString(),
-  });
+  const client = await pool.connect();
 
-  return schedule;
+  try {
+    await client.query("BEGIN");
+
+    await client.query(
+      `UPDATE defense_schedules
+       SET group_id = $1,
+           room_id = $2,
+           defense_date = $3,
+           start_time = $4,
+           end_time = $5,
+           defense_type = $6
+       WHERE id = $7`,
+      [
+        data.studentGroupId,
+        data.roomId,
+        data.defenseDate,
+        data.startTime,
+        data.endTime,
+        data.defenseType,
+        scheduleId,
+      ]
+    );
+
+    await client.query(
+      "DELETE FROM schedule_panelists WHERE schedule_id = $1",
+      [scheduleId]
+    );
+
+    for (const panelistId of data.panelistIds) {
+      await client.query(
+        `INSERT INTO schedule_panelists (schedule_id, panelist_id)
+         VALUES ($1, $2)`,
+        [scheduleId, panelistId]
+      );
+    }
+
+    await client.query("COMMIT");
+    return getScheduleById(scheduleId);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
-function cancelSchedule(id) {
-  const schedule = findScheduleById(id);
+async function cancelSchedule(id) {
+  const scheduleId = parsePositiveInteger(id, "schedule ID");
+  const existing = await getScheduleById(scheduleId);
 
-  if (schedule.status !== "draft") {
+  if (existing.status !== "draft") {
     throw new AppError("Only draft schedules can be cancelled.", 400);
   }
 
-  schedule.status = "cancelled";
-  schedule.updatedAt = new Date().toISOString();
-  return schedule;
+  await pool.query(
+    `UPDATE defense_schedules
+     SET status = 'cancelled'
+     WHERE id = $1`,
+    [scheduleId]
+  );
+
+  return getScheduleById(scheduleId);
 }
 
-function listPendingSchedules() {
-  return collections.schedules
-    .filter((schedule) => schedule.status === "draft")
-    .sort((first, second) =>
-      `${first.defenseDate} ${first.startTime}`.localeCompare(
-        `${second.defenseDate} ${second.startTime}`
-      )
-    );
+async function listPendingSchedules() {
+  return getScheduleRows(
+    "WHERE COALESCE(ds.status, 'draft') = 'draft'"
+  );
 }
 
-function publishSchedule(id) {
-  const schedule = findScheduleById(id);
+async function publishSchedule(id) {
+  const scheduleId = parsePositiveInteger(id, "schedule ID");
+  const existing = await getScheduleById(scheduleId);
 
-  if (schedule.status !== "draft") {
+  if (existing.status !== "draft") {
     throw new AppError("Only draft schedules can be published.", 400);
   }
 
-  validateScheduleConflicts(schedule, id);
+  const data = {
+    studentGroupId: existing.studentGroupId,
+    defenseDate: existing.defenseDate,
+    startTime: existing.startTime,
+    endTime: existing.endTime,
+    roomId: existing.roomId,
+    panelistIds: existing.panelistIds,
+  };
 
-  schedule.status = "published";
-  schedule.publishedAt = new Date().toISOString();
-  schedule.updatedAt = schedule.publishedAt;
+  await validateScheduleConflicts(data, scheduleId);
 
-  return schedule;
+  await pool.query(
+    `UPDATE defense_schedules
+     SET status = 'published'
+     WHERE id = $1`,
+    [scheduleId]
+  );
+
+  return getScheduleById(scheduleId);
 }
 
 module.exports = {

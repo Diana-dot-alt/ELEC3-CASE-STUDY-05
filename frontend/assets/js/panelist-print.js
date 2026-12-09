@@ -6,12 +6,27 @@ const user = window.CapstoneApi.getUser();
 let sessions = [];
 
 function formatDate(value) {
+  const dateValue = String(value || "");
+  const dateParts = dateValue.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const date = dateParts
+    ? new Date(
+        Number(dateParts[1]),
+        Number(dateParts[2]) - 1,
+        Number(dateParts[3])
+      )
+    : new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    console.error("Invalid schedule date:", value);
+    return "Invalid date";
+  }
+
   return new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
     year: "numeric",
-  }).format(new Date(`${value}T00:00:00`));
+  }).format(date);
 }
 function formatTime(value) {
   const [hour, minute] = value.split(":").map(Number);
@@ -48,7 +63,7 @@ function render() {
         <td class="border border-slate-200 px-4 py-4 whitespace-nowrap">${formatTime(session.startTime)} - ${formatTime(session.endTime)}</td>
         <td class="border border-slate-200 px-4 py-4 whitespace-nowrap">${session.room?.name || "Not assigned"}</td>
         <td class="border border-slate-200 px-4 py-4"><p class="font-bold">${session.studentGroup?.groupName || "Group"}</p><p class="mt-1 text-xs">${session.projectTitle}</p></td>
-        <td class="border border-slate-200 px-4 py-4">${[user.name, ...session.otherAssignedPanelists.map((panelist) => panelist.name)].join(", ")}</td>
+        <td class="border border-slate-200 px-4 py-4">${[user.name, ...(session.otherAssignedPanelists || []).map((panelist) => panelist.name)].join(", ")}</td>
       </tr>`).join("")
     : '<tr><td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500">No published defenses are assigned to you.</td></tr>';
 }

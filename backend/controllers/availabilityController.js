@@ -1,67 +1,109 @@
-const availabilityService = require("../services/availabilityService");
+
 const { sendSuccess } = require("../utils/apiResponse");
+const AppError = require("../utils/AppError");
+const availabilityService = require("../services/availabilityService");
 
-function listAvailability(req, res, next) {
+async function listAvailability(req, res, next) {
   try {
-    const availability = availabilityService.listAvailability(req.user, req.query);
-    sendSuccess(res, 200, "Availability records retrieved successfully.", availability);
+    const records = await availabilityService.listAvailability(
+      req.user,
+      req.query
+    );
+
+    sendSuccess(
+      res,
+      200,
+      "Availability records retrieved successfully.",
+      records
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function getAvailability(req, res, next) {
-  const id = availabilityService.parsePositiveInteger(req.params.id);
-
-  if (!id) {
-    next({ statusCode: 400, message: "Availability ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function getAvailability(req, res, next) {
   try {
-    const availability = availabilityService.getAvailability(req.user, id);
-    sendSuccess(res, 200, "Availability record retrieved successfully.", availability);
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new AppError("Invalid availability ID.", 400);
+    }
+
+    const record = await availabilityService.getAvailability(
+      req.user,
+      id
+    );
+
+    sendSuccess(
+      res,
+      200,
+      "Availability record retrieved successfully.",
+      record
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function createAvailability(req, res, next) {
+async function createAvailability(req, res, next) {
   try {
-    const availability = availabilityService.createAvailability(req.user, req.body);
-    sendSuccess(res, 201, "Availability record created successfully.", availability);
+    const record = await availabilityService.createAvailability(
+      req.user,
+      req.body
+    );
+
+    sendSuccess(
+      res,
+      201,
+      "Availability submitted successfully.",
+      record
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function updateAvailability(req, res, next) {
-  const id = availabilityService.parsePositiveInteger(req.params.id);
-
-  if (!id) {
-    next({ statusCode: 400, message: "Availability ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function updateAvailability(req, res, next) {
   try {
-    const availability = availabilityService.updateAvailability(req.user, id, req.body);
-    sendSuccess(res, 200, "Availability record updated successfully.", availability);
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new AppError("Invalid availability ID.", 400);
+    }
+
+    const record = await availabilityService.updateAvailability(
+      req.user,
+      id,
+      req.body
+    );
+
+    sendSuccess(
+      res,
+      200,
+      "Availability updated successfully.",
+      record
+    );
   } catch (error) {
     next(error);
   }
 }
 
-function deleteAvailability(req, res, next) {
-  const id = availabilityService.parsePositiveInteger(req.params.id);
-
-  if (!id) {
-    next({ statusCode: 400, message: "Availability ID must be a positive integer.", errors: [] });
-    return;
-  }
-
+async function deleteAvailability(req, res, next) {
   try {
-    const availability = availabilityService.deleteAvailability(req.user, id);
-    sendSuccess(res, 200, "Availability record deleted successfully.", availability);
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new AppError("Invalid availability ID.", 400);
+    }
+
+    await availabilityService.deleteAvailability(req.user, id);
+
+    sendSuccess(
+      res,
+      200,
+      "Availability deleted successfully.",
+      { id }
+    );
   } catch (error) {
     next(error);
   }
@@ -72,5 +114,5 @@ module.exports = {
   getAvailability,
   createAvailability,
   updateAvailability,
-  deleteAvailability,
+  deleteAvailability
 };

@@ -1,13 +1,13 @@
-const collections = require("../data/collections");
+
+const pool = require("../config/db");
 const AppError = require("../utils/AppError");
-
-function getNextId(records) {
-  if (records.length === 0) {
-    return 1;
-  }
-
-  return Math.max(...records.map((record) => record.id)) + 1;
-}
+const ALLOWED_STATUSES = [
+  "active",
+  "inactive",
+  "pending",
+  "approved",
+  "completed",
+];
 
 function parsePositiveInteger(value) {
   const id = Number(value);
@@ -19,77 +19,46 @@ function isValidEmail(value) {
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
-function findGroupById(id) {
-  const group = collections.studentGroups.find((record) => record.id === id);
-
-  if (!group) {
-    throw new AppError("Student group not found.", 404);
-  }
-
-  return group;
-}
-
-function validateGroupInput(body, existingId = null) {
+function validateGroupInput(body) {
   const errors = [];
 
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    throw new AppError("Invalid student group information.", 400, [
-      "Request body must be a JSON object",
-    ]);
+    throw new AppError("Invalid student group information.", 400);
   }
 
-  if (!body.groupName || typeof body.groupName !== "string" || body.groupName.trim() === "") {
+  if (typeof body.groupName !== "string" || !body.groupName.trim()) {
     errors.push("groupName is required");
   }
 
-  if (!body.projectTitle || typeof body.projectTitle !== "string" || body.projectTitle.trim() === "") {
+  if (typeof body.projectTitle !== "string" || !body.projectTitle.trim()) {
     errors.push("projectTitle is required");
   }
 
-  if (!body.representativeName || typeof body.representativeName !== "string" ||
-      body.representativeName.trim() === "") {
+  if (
+    typeof body.representativeName !== "string" ||
+    !body.representativeName.trim()
+  ) {
     errors.push("representativeName is required");
   }
 
-  if (!body.representativeEmail || !isValidEmail(body.representativeEmail)) {
+  if (!isValidEmail(body.representativeEmail)) {
     errors.push("representativeEmail must be a valid email address");
   }
 
-  if (body.members !== undefined &&
-      (!Array.isArray(body.members) ||
-       body.members.some((member) =>
-         typeof member !== "string" || member.trim() === ""
-       ))) {
+  if (
+    body.members !== undefined &&
+    (!Array.isArray(body.members) ||
+      body.members.some(
+        (member) => typeof member !== "string" || !member.trim()
+      ))
+  ) {
     errors.push("members must be an array of non-empty strings");
   }
 
-  if (body.status !== undefined && !["active", "inactive"].includes(body.status)) {
-    errors.push("status must be either active or inactive");
-  }
-
-  if (body.groupName && typeof body.groupName === "string") {
-    const duplicate = collections.studentGroups.find(
-      (group) =>
-        group.id !== existingId &&
-        group.groupName.toLowerCase() === body.groupName.trim().toLowerCase()
+  if (body.status !== undefined && !ALLOWED_STATUSES.includes(body.status)) {
+    errors.push(
+      "status must be active, inactive, pending, approved, or completed"
     );
-
-    if (duplicate) {
-      errors.push("groupName already exists");
-    }
-  }
-
-  if (body.representativeEmail && isValidEmail(body.representativeEmail)) {
-    const duplicate = collections.studentGroups.find(
-      (group) =>
-        group.id !== existingId &&
-        group.representativeEmail.toLowerCase() ===
-          body.representativeEmail.trim().toLowerCase()
-    );
-
-    if (duplicate) {
-      errors.push("representativeEmail is already assigned to another group");
-    }
   }
 
   if (errors.length > 0) {
@@ -97,123 +66,355 @@ function validateGroupInput(body, existingId = null) {
   }
 }
 
-function listGroups(query) {
-  const search = (query.search || "").trim().toLowerCase();
-  const status = (query.status || "").trim().toLowerCase();
-
-  return collections.studentGroups
-    .filter((group) => {
-      const matchesSearch = !search ||
-        group.groupName.toLowerCase().includes(search) ||
-        group.projectTitle.toLowerCase().includes(search) ||
-        group.representativeName.toLowerCase().includes(search) ||
-        group.representativeEmail.toLowerCase().includes(search);
-
-      const matchesStatus = !status ||
-        group.status.toLowerCase() === status;
-
-      return matchesSearch && matchesStatus;
-    })
-    .sort((first, second) => first.groupName.localeCompare(second.groupName));
+function mapGroup(row) {
+  return {
+    id: Number(row.id),
+    groupName: row.groupName,
+    projectTitle: row.projectTitle,
+    representativeName: row.representativeName,
+    representativeEmail: row.representativeEmail,
+    members: row.members || [],
+    status: row.status,
+    createdAt: row.createdAt,
+  };
 }
 
-function getGroupById(id) {
-  return findGroupById(id);
+async function listGroups(query = {}) {
+  const conditions = [];
+  const values = [];
+
+  if (query.search) {
+    values.push(`%${String(query.search).trim()}%`);
+    conditions.push(
+      `(group_name ILIKE $${values.length}
+        OR project_title ILIKE $${values.length}
+        OR representative ILIKE $${values.length}
+          OR representative_email ILIKE $${values.length}
+          OR EXISTS (
+            SELECT 1
+            FROM group_members gm
+            WHERE gm.group_id = student_groups.id
+              AND gm.student_name ILIKE $${values.length}
+          ))`
+    );
+  }
+
+  if (query.status) {
+    const status = String(query.status).trim().toLowerCase();
+
+    if (!ALLOWED_STATUSES.includes(status)) {
+      throw new AppError("Invalid student group status.", 400);
+    }
+
+    values.push(status);
+    conditions.push(`status = $${values.length}`);
+  }
+
+  const whereClause = conditions.length
+    ? `WHERE ${conditions.join(" AND ")}`
+    : "";
+
+  const result = await pool.query(
+    `SELECT
+        id,
+        group_name AS "groupName",
+        project_title AS "projectTitle",
+        representative AS "representativeName",
+        representative_email AS "representativeEmail",
+        COALESCE(
+          ARRAY(
+            SELECT gm.student_name
+            FROM group_members gm
+            WHERE gm.group_id = student_groups.id
+            ORDER BY gm.id
+          ),
+          ARRAY[]::text[]
+        ) AS members,
+        status,
+        created_at AS "createdAt"
+     FROM student_groups
+     ${whereClause}
+     ORDER BY group_name ASC`,
+    values
+  );
+
+  return result.rows.map(mapGroup);
 }
 
-function createGroup(body) {
+async function getGroupById(id) {
+  const result = await pool.query(
+    `SELECT
+        id,
+        group_name AS "groupName",
+        project_title AS "projectTitle",
+        representative AS "representativeName",
+        representative_email AS "representativeEmail",
+        COALESCE(
+          ARRAY(
+            SELECT gm.student_name
+            FROM group_members gm
+            WHERE gm.group_id = student_groups.id
+            ORDER BY gm.id
+          ),
+          ARRAY[]::text[]
+        ) AS members,
+        status,
+        created_at AS "createdAt"
+     FROM student_groups
+     WHERE id = $1`,
+    [id]
+  );
+
+  if (result.rowCount === 0) {
+    throw new AppError("Student group not found.", 404);
+  }
+
+  return mapGroup(result.rows[0]);
+}
+
+async function checkDuplicates(body, excludeId = null) {
+  const result = await pool.query(
+    `SELECT id, group_name, representative_email
+     FROM student_groups
+     WHERE (
+       LOWER(group_name) = LOWER($1)
+       OR LOWER(representative_email) = LOWER($2)
+     )
+     AND ($3::integer IS NULL OR id <> $3)`,
+    [
+      body.groupName.trim(),
+      body.representativeEmail.trim(),
+      excludeId,
+    ]
+  );
+
+  if (result.rows.some(
+    (row) => row.group_name.toLowerCase() === body.groupName.trim().toLowerCase()
+  )) {
+    throw new AppError("Group name already exists.", 409);
+  }
+
+  if (result.rows.some(
+    (row) => row.representative_email.toLowerCase() ===
+      body.representativeEmail.trim().toLowerCase()
+  )) {
+    throw new AppError("Representative email is already assigned to another group.", 409);
+  }
+}
+
+async function createGroup(body) {
+  validateGroupInput(body);
+  await checkDuplicates(body);
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const result = await client.query(
+      `INSERT INTO student_groups
+        (group_name, project_title, representative, representative_email, status)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING
+         id,
+         group_name AS "groupName",
+         project_title AS "projectTitle",
+         representative AS "representativeName",
+         representative_email AS "representativeEmail",
+         status,
+         created_at AS "createdAt"`,
+      [
+        body.groupName.trim(),
+        body.projectTitle.trim(),
+        body.representativeName.trim(),
+        body.representativeEmail.trim().toLowerCase(),
+        body.status || "pending",
+      ]
+    );
+
+    const members = (body.members || []).map((member) => member.trim());
+    if (members.length > 0) {
+      await client.query(
+        `INSERT INTO group_members (group_id, student_name)
+         SELECT $1, member_name
+         FROM UNNEST($2::text[]) AS members(member_name)`,
+        [result.rows[0].id, members]
+      );
+    }
+
+    await client.query("COMMIT");
+
+    return mapGroup({ ...result.rows[0], members });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function updateGroup(id, body) {
   validateGroupInput(body);
 
-  const timestamp = new Date().toISOString();
-  const group = {
-    id: getNextId(collections.studentGroups),
-    groupName: body.groupName.trim(),
-    projectTitle: body.projectTitle.trim(),
-    representativeName: body.representativeName.trim(),
-    representativeEmail: body.representativeEmail.trim().toLowerCase(),
-    members: body.members ? body.members.map((member) => member.trim()) : [],
-    status: body.status || "active",
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
+  const existing = await getGroupById(id);
+  await checkDuplicates(body, id);
 
-  collections.studentGroups.push(group);
-  return group;
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const result = await client.query(
+      `UPDATE student_groups
+       SET group_name = $1,
+           project_title = $2,
+           representative = $3,
+           representative_email = $4,
+           status = $5
+       WHERE id = $6
+       RETURNING
+         id,
+         group_name AS "groupName",
+         project_title AS "projectTitle",
+         representative AS "representativeName",
+         representative_email AS "representativeEmail",
+         status,
+         created_at AS "createdAt"`,
+      [
+        body.groupName.trim(),
+        body.projectTitle.trim(),
+        body.representativeName.trim(),
+        body.representativeEmail.trim().toLowerCase(),
+        body.status || existing.status,
+        id,
+      ]
+    );
+
+    if (result.rowCount === 0) {
+      throw new AppError("Student group not found.", 404);
+    }
+
+    await client.query(
+      "DELETE FROM group_members WHERE group_id = $1",
+      [id]
+    );
+
+    const members = (body.members || []).map((member) => member.trim());
+    if (members.length > 0) {
+      await client.query(
+        `INSERT INTO group_members (group_id, student_name)
+         SELECT $1, member_name
+         FROM UNNEST($2::text[]) AS members(member_name)`,
+        [id, members]
+      );
+    }
+
+    await client.query("COMMIT");
+
+    return mapGroup({ ...result.rows[0], members });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
-function updateGroup(id, body) {
-  const group = findGroupById(id);
-  validateGroupInput(body, id);
+async function deleteGroup(id) {
+  const result = await pool.query(
+    `DELETE FROM student_groups
+     WHERE id = $1
+     RETURNING id, group_name AS "groupName"`,
+    [id]
+  );
 
-  group.groupName = body.groupName.trim();
-  group.projectTitle = body.projectTitle.trim();
-  group.representativeName = body.representativeName.trim();
-  group.representativeEmail = body.representativeEmail.trim().toLowerCase();
-  group.members = body.members ? body.members.map((member) => member.trim()) : [];
-  group.status = body.status || group.status;
-  group.updatedAt = new Date().toISOString();
+  if (result.rowCount === 0) {
+    throw new AppError("Student group not found.", 404);
+  }
 
-  return group;
+  return result.rows[0];
 }
 
-function deleteGroup(id) {
-  const group = findGroupById(id);
-  const index = collections.studentGroups.findIndex((record) => record.id === id);
-  collections.studentGroups.splice(index, 1);
-  return group;
-}
-
-function getPublishedGroupSchedule(user, groupId) {
-  if (user.role === "student" && user.studentGroupId !== groupId) {
-    throw new AppError("You can only access your own student group schedule.", 403);
+async function getPublishedGroupSchedule(user, groupId) {
+  if (user.role === "student" && Number(user.studentGroupId) !== groupId) {
+    throw new AppError(
+      "You can only access your own student group schedule.",
+      403
+    );
   }
 
   if (!["coordinator", "student"].includes(user.role)) {
-    throw new AppError("You do not have permission to access student group schedules.", 403);
+    throw new AppError(
+      "You do not have permission to access student group schedules.",
+      403
+    );
   }
 
-  const group = findGroupById(groupId);
+  const group = await getGroupById(groupId);
 
-  return collections.schedules
-    .filter((schedule) =>
-      schedule.status === "published" &&
-      schedule.studentGroupId === groupId
-    )
-    .sort((first, second) =>
-      `${first.defenseDate} ${first.startTime}`.localeCompare(
-        `${second.defenseDate} ${second.startTime}`
-      )
-    )
-    .map((schedule) => {
-      const room = collections.rooms.find((item) => item.id === schedule.roomId);
-      const panelists = collections.panelists
-        .filter((panelist) => schedule.panelistIds.includes(panelist.id))
-        .map((panelist) => ({
-          id: panelist.id,
-          name: panelist.name,
-          email: panelist.email,
-          department: panelist.department,
-        }));
+  const result = await pool.query(
+    `SELECT
+        ds.id,
+        TO_CHAR(ds.defense_date, 'YYYY-MM-DD') AS "defenseDate",
+        TO_CHAR(ds.start_time, 'HH24:MI') AS "startTime",
+        TO_CHAR(ds.end_time, 'HH24:MI') AS "endTime",
+        ds.defense_type AS "defenseType",
+        r.id AS "roomId",
+        r.room_name AS "roomName",
+        r.location AS "roomLocation",
+        u.id AS "panelistId",
+        u.full_name AS "panelistName",
+        u.email AS "panelistEmail",
+        p.department AS "panelistDepartment"
+     FROM defense_schedules ds
+     JOIN rooms r ON r.id = ds.room_id
+     LEFT JOIN schedule_panelists sp ON sp.schedule_id = ds.id
+     LEFT JOIN panelists p ON p.id = sp.panelist_id
+     LEFT JOIN users u ON u.id = p.user_id
+     WHERE ds.group_id = $1
+       AND ds.status = 'published'
+     ORDER BY ds.defense_date, ds.start_time`,
+    [groupId]
+  );
 
-      return {
-        id: schedule.id,
-        defenseDate: schedule.defenseDate,
-        startTime: schedule.startTime,
-        endTime: schedule.endTime,
-        room: room
-          ? { id: room.id, name: room.name, location: room.location }
-          : null,
+  const schedules = new Map();
+
+  for (const row of result.rows) {
+    if (!schedules.has(row.id)) {
+      schedules.set(row.id, {
+        id: Number(row.id),
+        defenseDate: row.defenseDate,
+        startTime: row.startTime,
+        endTime: row.endTime,
+        defenseType: row.defenseType,
+        room: {
+          id: Number(row.roomId),
+          name: row.roomName,
+          location: row.roomLocation,
+        },
         studentGroup: {
           id: group.id,
           groupName: group.groupName,
           projectTitle: group.projectTitle,
           representativeName: group.representativeName,
         },
-        projectTitle: schedule.projectTitle,
-        panelists,
-        status: schedule.status,
-      };
-    });
+        projectTitle: group.projectTitle,
+        panelists: [],
+        status: "published",
+      });
+    }
+
+    if (row.panelistId !== null) {
+      schedules.get(row.id).panelists.push({
+        id: Number(row.panelistId),
+        name: row.panelistName,
+        email: row.panelistEmail,
+        department: row.panelistDepartment,
+      });
+    }
+  }
+
+  return [...schedules.values()];
 }
 
 module.exports = {

@@ -1,207 +1,340 @@
-const collections = require("../data/collections");
+
+const pool = require("../config/db");
 const AppError = require("../utils/AppError");
 
-function getNextId(records) {
-  if (records.length === 0) {
-    return 1;
-  }
-
-  return Math.max(...records.map((record) => record.id)) + 1;
-}
-
-function findPanelistById(id) {
-  const panelist = collections.panelists.find((record) => record.id === id);
-
-  if (!panelist) {
-    throw new AppError("Panelist not found.", 404);
-  }
-
-  return panelist;
-}
-
-function listPanelists(query) {
-  const search = (query.search || "").trim().toLowerCase();
-  const status = (query.status || "").trim().toLowerCase();
-  const department = (query.department || "").trim().toLowerCase();
-
-  return collections.panelists
-    .filter((panelist) => {
-      const matchesSearch = !search ||
-        panelist.name.toLowerCase().includes(search) ||
-        panelist.email.toLowerCase().includes(search) ||
-        panelist.department.toLowerCase().includes(search) ||
-        (panelist.specialization || "").toLowerCase().includes(search);
-
-      const matchesStatus = !status ||
-        panelist.status.toLowerCase() === status;
-
-      const matchesDepartment = !department ||
-        panelist.department.toLowerCase().includes(department);
-
-      return matchesSearch && matchesStatus && matchesDepartment;
-    })
-    .sort((first, second) => first.name.localeCompare(second.name));
-}
-
-function validatePanelistInput(body, { required = true, existingId = null } = {}) {
+function validatePanelistInput(body, { required = true } = {}) {
   const errors = [];
 
   if (required) {
-    if (!body.name || typeof body.name !== "string" || body.name.trim() === "") {
-      errors.push("name is required");
-    }
-
-    if (!body.email || typeof body.email !== "string" || body.email.trim() === "") {
-      errors.push("email is required");
-    }
-
-    if (!body.department || typeof body.department !== "string" || body.department.trim() === "") {
-      errors.push("department is required");
-    }
-  }
-
-  if (body.name !== undefined && (typeof body.name !== "string" || body.name.trim() === "")) {
-    errors.push("name must be a non-empty string");
-  }
-
-  if (body.email !== undefined) {
-    if (typeof body.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) {
-      errors.push("email must be a valid email address");
-    } else {
-      const normalizedEmail = body.email.trim().toLowerCase();
-      const duplicate = collections.panelists.find(
-        (panelist) =>
-          panelist.id !== existingId &&
-          panelist.email.toLowerCase() === normalizedEmail
-      );
-
-      if (duplicate) {
-        errors.push("email address is already assigned to another panelist");
+    for (const field of ["name", "email", "department"]) {
+      if (typeof body[field] !== "string" || !body[field].trim()) {
+        errors.push(`${field} is required`);
       }
     }
   }
 
+  if (body.name !== undefined &&
+      (typeof body.name !== "string" || !body.name.trim())) {
+    errors.push("name must be a non-empty string");
+  }
+
+  if (body.email !== undefined &&
+      (typeof body.email !== "string" ||
+       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()))) {
+    errors.push("email must be a valid email address");
+  }
+
   if (body.department !== undefined &&
-      (typeof body.department !== "string" || body.department.trim() === "")) {
+      (typeof body.department !== "string" || !body.department.trim())) {
     errors.push("department must be a non-empty string");
   }
 
   if (body.specialization !== undefined &&
-      (typeof body.specialization !== "string" || body.specialization.trim() === "")) {
-    errors.push("specialization must be a non-empty string");
+      typeof body.specialization !== "string") {
+    errors.push("specialization must be a string");
   }
 
-  if (body.status !== undefined && !["active", "inactive"].includes(body.status)) {
+  if (body.status !== undefined &&
+      !["active", "inactive"].includes(body.status)) {
     errors.push("status must be either active or inactive");
   }
 
-  if (errors.length > 0) {
+  if (errors.length) {
     throw new AppError("Invalid panelist information.", 400, errors);
   }
 }
 
-function createPanelist(body) {
+const panelistSelect = `
+  SELECT
+    p.id,
+    u.id AS user_id,
+    u.full_name AS name,
+    u.email,
+    p.department,
+    p.specialization,
+    CASE
+      WHEN u.is_active = TRUE THEN 'active'
+      ELSE 'inactive'
+    END AS status,
+    p.created_at
+  FROM panelists p
+  JOIN users u ON u.id = p.user_id
+`;
+
+async function listPanelists(query = {}) {
+  const conditions = [];
+  const values = [];
+
+  if (typeof query.search === "string" && query.search.trim()) {
+    values.push(`%${query.search.trim()}%`);
+    conditions.push(`
+      (
+        u.full_name ILIKE $${values.length}
+        OR u.email ILIKE $${values.length}
+        OR p.department ILIKE $${values.length}
+        OR p.specialization ILIKE $${values.length}
+      )
+    `);
+  }
+
+  const status = String(query.status || "").trim().toLowerCase();
+
+  if (status === "active" || status === "inactive") {
+    values.push(status === "active");
+    conditions.push(`u.is_active = $${values.length}`);
+  }
+
+  if (typeof query.department === "string" && query.department.trim()) {
+    values.push(`%${query.department.trim()}%`);
+    conditions.push(`p.department ILIKE $${values.length}`);
+  }
+
+  const where = conditions.length
+    ? `WHERE ${conditions.join(" AND ")}`
+    : "";
+
+  const result = await pool.query(
+    `${panelistSelect} ${where} ORDER BY u.full_name ASC`,
+    values
+  );
+
+  return result.rows;
+}
+
+async function getPanelistById(id) {
+  const result = await pool.query(
+    `${panelistSelect} WHERE p.id = $1`,
+    [id]
+  );
+
+  if (!result.rows.length) {
+    throw new AppError("Panelist not found.", 404);
+  }
+
+  return result.rows[0];
+}
+
+async function createPanelist(body) {
   validatePanelistInput(body);
 
-  const timestamp = new Date().toISOString();
-  const panelist = {
-    id: getNextId(collections.panelists),
-    name: body.name.trim(),
-    email: body.email.trim().toLowerCase(),
-    department: body.department.trim(),
-    specialization: body.specialization?.trim() || "",
-    status: body.status || "active",
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
-
-  collections.panelists.push(panelist);
-  return panelist;
-}
-
-function getPanelistById(id) {
-  return findPanelistById(id);
-}
-
-function updatePanelist(id, body) {
-  const panelist = findPanelistById(id);
-  validatePanelistInput(body, { required: true, existingId: id });
-
-  panelist.name = body.name.trim();
-  panelist.email = body.email.trim().toLowerCase();
-  panelist.department = body.department.trim();
-  panelist.specialization = body.specialization?.trim() || "";
-  panelist.status = body.status || panelist.status;
-  panelist.updatedAt = new Date().toISOString();
-
-  return panelist;
-}
-
-function deactivatePanelist(id) {
-  const panelist = findPanelistById(id);
-  panelist.status = "inactive";
-  panelist.updatedAt = new Date().toISOString();
-  return panelist;
-}
-
-function getPublishedPanelistSchedule(user, panelistId) {
-  if (user.role === "panelist" && user.panelistId !== panelistId) {
-    throw new AppError("You can only access your own personal schedule.", 403);
+  if (typeof body.passwordHash !== "string" || !body.passwordHash) {
+    throw new AppError("A valid password hash is required.", 400);
   }
 
+  const client = await pool.connect();
+  let transactionStarted = false;
+
+  try {
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    const email = body.email.trim().toLowerCase();
+
+    const existing = await client.query(
+      "SELECT id FROM users WHERE LOWER(email) = $1",
+      [email]
+    );
+
+    if (existing.rows.length) {
+      throw new AppError("Email address is already registered.", 409);
+    }
+
+    const userResult = await client.query(
+      `INSERT INTO users
+        (full_name, email, password_hash, role, is_active)
+       VALUES ($1, $2, $3, 'panelist', $4)
+       RETURNING id`,
+      [
+        body.name.trim(),
+        email,
+        body.passwordHash,
+        body.status !== "inactive"
+      ]
+    );
+
+    const panelistResult = await client.query(
+      `INSERT INTO panelists
+        (user_id, department, specialization)
+       VALUES ($1, $2, $3)
+       RETURNING id`,
+      [
+        userResult.rows[0].id,
+        body.department.trim(),
+        body.specialization?.trim() || null
+      ]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return await getPanelistById(panelistResult.rows[0].id);
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query("ROLLBACK");
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function updatePanelist(id, body) {
+  validatePanelistInput(body);
+
+  const client = await pool.connect();
+  let transactionStarted = false;
+
+  try {
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    const currentResult = await client.query(
+      `SELECT p.id, p.user_id
+       FROM panelists p
+       WHERE p.id = $1`,
+      [id]
+    );
+
+    if (!currentResult.rows.length) {
+      throw new AppError("Panelist not found.", 404);
+    }
+
+    const current = currentResult.rows[0];
+    const email = body.email.trim().toLowerCase();
+
+    const duplicate = await client.query(
+      `SELECT id FROM users
+       WHERE LOWER(email) = $1 AND id <> $2`,
+      [email, current.user_id]
+    );
+
+    if (duplicate.rows.length) {
+      throw new AppError("Email address is already registered.", 409);
+    }
+
+    await client.query(
+      `UPDATE users
+       SET full_name = $1,
+           email = $2,
+           is_active = $3,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $4`,
+      [
+        body.name.trim(),
+        email,
+        body.status === undefined
+          ? true
+          : body.status === "active",
+        current.user_id
+      ]
+    );
+
+    await client.query(
+      `UPDATE panelists
+       SET department = $1,
+           specialization = $2
+       WHERE id = $3`,
+      [
+        body.department.trim(),
+        body.specialization?.trim() || null,
+        id
+      ]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return await getPanelistById(id);
+  } catch (error) {
+    if (transactionStarted) {
+      await client.query("ROLLBACK");
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function deactivatePanelist(id) {
+  const current = await getPanelistById(id);
+
+  await pool.query(
+    `UPDATE users
+     SET is_active = FALSE,
+         updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1`,
+    [current.user_id]
+  );
+
+  return getPanelistById(id);
+}
+
+async function getPublishedPanelistSchedule(user, panelistId) {
   if (!["coordinator", "panelist"].includes(user.role)) {
-    throw new AppError("You do not have permission to access personal schedules.", 403);
+    throw new AppError(
+      "You do not have permission to access personal schedules.",
+      403
+    );
   }
 
-  findPanelistById(panelistId);
+  if (
+    user.role === "panelist" &&
+    Number(user.panelistId) !== Number(panelistId)
+  ) {
+    throw new AppError(
+      "You can only access your own personal schedule.",
+      403
+    );
+  }
 
-  return collections.schedules
-    .filter((schedule) =>
-      schedule.status === "published" &&
-      schedule.panelistIds.includes(panelistId)
-    )
-    .sort((first, second) =>
-      `${first.defenseDate} ${first.startTime}`.localeCompare(
-        `${second.defenseDate} ${second.startTime}`
-      )
-    )
-    .map((schedule) => {
-      const room = collections.rooms.find((item) => item.id === schedule.roomId);
-      const group = collections.studentGroups.find(
-        (item) => item.id === schedule.studentGroupId
-      );
-      const otherPanelists = collections.panelists
-        .filter((panelist) =>
-          schedule.panelistIds.includes(panelist.id) &&
-          panelist.id !== panelistId
-        )
-        .map((panelist) => ({
-          id: panelist.id,
-          name: panelist.name,
-          email: panelist.email,
-          department: panelist.department,
-        }));
+  await getPanelistById(panelistId);
 
-      return {
-        id: schedule.id,
-        defenseDate: schedule.defenseDate,
-        startTime: schedule.startTime,
-        endTime: schedule.endTime,
-        room: room
-          ? { id: room.id, name: room.name, location: room.location }
-          : null,
-        studentGroup: group
-          ? {
-              id: group.id,
-              groupName: group.groupName,
-              representativeName: group.representativeName,
-            }
-          : null,
-        projectTitle: schedule.projectTitle,
-        otherAssignedPanelists: otherPanelists,
-        status: schedule.status,
-      };
-    });
+  const result = await pool.query(
+    `SELECT
+       ds.id,
+       ds.defense_date,
+       ds.start_time,
+       ds.end_time,
+       ds.status,
+       r.id AS room_id,
+       r.room_name,
+       r.location AS room_location,
+       sg.id AS group_id,
+       sg.group_name,
+       sg.representative AS representative_name,
+       sg.project_title
+     FROM defense_schedules ds
+     JOIN schedule_panelists sp ON sp.schedule_id = ds.id
+     LEFT JOIN rooms r ON r.id = ds.room_id
+     LEFT JOIN student_groups sg ON sg.id = ds.group_id
+     WHERE sp.panelist_id = $1
+       AND ds.status = 'published'
+     ORDER BY ds.defense_date, ds.start_time`,
+    [panelistId]
+  );
+
+  return result.rows.map(row => ({
+    id: row.id,
+    defenseDate: row.defense_date,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    room: row.room_id
+      ? {
+          id: row.room_id,
+          name: row.room_name,
+          location: row.room_location
+        }
+      : null,
+    studentGroup: row.group_id
+      ? {
+          id: row.group_id,
+          groupName: row.group_name,
+          representativeName: row.representative_name
+        }
+      : null,
+    projectTitle: row.project_title,
+    status: row.status
+  }));
 }
 
 module.exports = {
@@ -210,5 +343,5 @@ module.exports = {
   createPanelist,
   updatePanelist,
   deactivatePanelist,
-  getPublishedPanelistSchedule,
+  getPublishedPanelistSchedule
 };
