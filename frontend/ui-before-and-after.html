@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#4a202c" />
+    <title>Before and After Review | Capstone Defense Scheduling System</title>
+    <link rel="stylesheet" href="assets/css/style.css" />
+  </head>
+  <body class="comparison-page">
+    <main class="comparison-main">
+      <nav class="info-page-nav" aria-label="Project information">
+        <a href="how-it-works.html">How it Works</a>
+        <a href="ui-before-and-after.html" aria-current="page">UI before and after</a>
+        <a class="info-page-nav-back" href="login.html">&larr; Back to sign in</a>
+      </nav>
+      <header class="comparison-heading">
+        <p>CAPSTONE DEFENSE SCHEDULING SYSTEM</p>
+        <h1>Before and after review</h1>
+        <span>A visual review of the coordinator dashboard and sign-in experience.</span>
+      </header>
+
+      <section class="comparison-review-section" aria-labelledby="dashboardReviewTitle">
+        <div class="comparison-section-heading">
+          <p>01 / COORDINATOR WORKSPACE</p>
+          <h2 id="dashboardReviewTitle">The admin dashboard</h2>
+          <span>The updated workspace keeps the scheduling data familiar while making navigation and status easier to scan.</span>
+        </div>
+
+        <div class="comparison-grid" aria-label="Dashboard before and after">
+          <article class="comparison-card">
+            <div class="comparison-card-heading">
+              <span class="comparison-label">BEFORE</span>
+              <h3>Earlier dashboard</h3>
+              <p>Basic coordinator navigation and neutral summary cards.</p>
+            </div>
+            <div class="dashboard-preview dashboard-preview-before" aria-label="Illustrative preview of the earlier dashboard">
+              <aside class="dashboard-preview-sidebar">
+                <strong>Defense System</strong>
+                <small>Coordinator Portal</small>
+                <nav aria-label="Earlier dashboard navigation">
+                  <span class="is-selected">Dashboard</span>
+                  <span>Panelists</span>
+                  <span>Availability</span>
+                  <span>Student Groups</span>
+                  <span>Rooms</span>
+                  <span>Defense Schedules</span>
+                  <span>Conflict Detection</span>
+                  <span>Review &amp; Publish</span>
+                </nav>
+              </aside>
+              <div class="dashboard-preview-content">
+                <header><span>Coordinator / Dashboard</span><b>Sign out</b></header>
+                <h4>Welcome, Coordinator!</h4>
+                <p>Here is an overview of defense scheduling activities.</p>
+                <div class="dashboard-preview-metrics">
+                  <span><small>PANELISTS</small><b>--</b></span>
+                  <span><small>STUDENT GROUPS</small><b>--</b></span>
+                  <span><small>ROOMS</small><b>--</b></span>
+                  <span><small>DRAFT SESSIONS</small><b>--</b></span>
+                  <span><small>PUBLISHED</small><b>--</b></span>
+                </div>
+                <div class="dashboard-preview-table">
+                  <strong>Recent Defense Schedules</strong>
+                  <div>Date &amp; Time <span>Group</span><span>Project</span><span>Room</span></div>
+                  <small>Schedule rows load from the system.</small>
+                </div>
+              </div>
+            </div>
+            <p class="comparison-caption">The earlier version already showed schedule counts and recent sessions, with simpler styling.</p>
+          </article>
+
+          <article class="comparison-card">
+            <div class="comparison-card-heading">
+              <span class="comparison-label comparison-label-after">AFTER</span>
+              <h3>Updated dashboard</h3>
+              <p>Role-aware navigation with clearer active states and workspace styling.</p>
+            </div>
+            <div class="dashboard-preview dashboard-preview-after" aria-label="Illustrative preview of the updated dashboard">
+              <aside class="dashboard-preview-sidebar">
+                <strong><b>CD</b> Defense Desk</strong>
+                <small>Scheduling workspace</small>
+                <nav aria-label="Updated dashboard navigation">
+                  <span class="is-selected"><i>01</i> Overview</span>
+                  <span><i>02</i> Panelists</span>
+                  <span><i>03</i> Availability</span>
+                  <span><i>04</i> Student groups</span>
+                  <span><i>05</i> Rooms</span>
+                  <span><i>06</i> Schedules</span>
+                  <span><i>07</i> Conflict check</span>
+                  <span><i>08</i> Review &amp; publish</span>
+                </nav>
+                <div class="dashboard-preview-account"><b>CO</b><span>Coordinator<small>Coordinator</small></span></div>
+              </aside>
+              <div class="dashboard-preview-content">
+                <header><span>COORDINATOR / DASHBOARD</span><b>Sign out</b></header>
+                <h4>Welcome, Coordinator!</h4>
+                <p>Here is an overview of defense scheduling activities.</p>
+                <div class="dashboard-preview-metrics">
+                  <span><small>PANELISTS</small><b>--</b></span>
+                  <span><small>STUDENT GROUPS</small><b>--</b></span>
+                  <span><small>ROOMS</small><b>--</b></span>
+                  <span><small>DRAFT SESSIONS</small><b>--</b></span>
+                  <span><small>PUBLISHED</small><b>--</b></span>
+                </div>
+                <div class="dashboard-preview-table">
+                  <strong>Recent Defense Schedules</strong>
+                  <div>Date &amp; Time <span>Group</span><span>Project</span><span>Room</span></div>
+                  <small>Search schedules by date, group, project, room, or status.</small>
+                </div>
+              </div>
+            </div>
+            <p class="comparison-caption">The figures are illustrative placeholders; the live dashboard loads its counts and schedules from the API.</p>
+          </article>
+        </div>
+
+        <h3 class="comparison-subheading">What changed and why</h3>
+        <div class="comparison-table-wrap">
+          <table class="comparison-table">
+            <thead><tr><th>Before</th><th>After</th><th>Why it matters</th></tr></thead>
+            <tbody>
+              <tr><td>Plain text coordinator links.</td><td>Role-aware sidebar with icons, selected-page state, and account identity.</td><td>People can see where they are and find the tools for their role.</td></tr>
+              <tr><td>Simple white summary tiles on a flat page background.</td><td>Consistent workspace surfaces, accent color, and clearer spacing.</td><td>The five counts read as one overview instead of unrelated numbers.</td></tr>
+              <tr><td>Schedule details in a wide table.</td><td>Searchable schedule list with date, group, project, room, and status.</td><td>Coordinators can narrow the list using the details they know.</td></tr>
+              <tr><td>Mobile menu closed with basic overlay and Escape handling.</td><td>Responsive drawer with close control and focus return.</td><td>Keyboard and touch users can open and dismiss navigation reliably.</td></tr>
+              <tr><td>Counts and schedule rows come from the API.</td><td>The same live data remains; no decorative or invented metrics were added.</td><td>Visual polish should not make operational figures less trustworthy.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="comparison-review-section" aria-labelledby="loginReviewTitle">
+        <div class="comparison-section-heading">
+          <p>02 / SIGN-IN EXPERIENCE</p>
+          <h2 id="loginReviewTitle">The login screen, before and after</h2>
+          <span>The redesign gives the system a clearer identity and explains its purpose before users sign in.</span>
+        </div>
+
+        <div class="comparison-grid" aria-label="Login screen before and after">
+          <article class="comparison-card">
+            <div class="comparison-card-heading">
+              <span class="comparison-label">BEFORE</span>
+              <h3>Original sign-in</h3>
+              <p>A basic split layout with a general department introduction.</p>
+            </div>
+            <div class="comparison-preview comparison-preview-before" aria-label="Preview of the original sign-in interface">
+              <div class="comparison-before-showcase">
+                <span class="comparison-before-brand">ELEC3 Department</span>
+                <p>CAPSTONE DEFENSE SCHEDULING</p>
+                <h3>Organize defenses.<br />Resolve conflicts.<br />Publish with confidence.</h3>
+                <span>A centralized workspace for coordinators, panelists, and student groups.</span>
+                <small>Secure role-based access &bull; Centralized scheduling</small>
+              </div>
+              <div class="comparison-before-form">
+                <div>
+                  <h3>Welcome back</h3>
+                  <p>Sign in to access your dashboard</p>
+                  <label>Email address</label>
+                  <span class="comparison-input">name@example.com</span>
+                  <label>Password</label>
+                  <span class="comparison-input">Enter your password</span>
+                  <span class="comparison-checkbox">Remember me</span>
+                  <span class="comparison-button">Sign in</span>
+                </div>
+              </div>
+            </div>
+            <p class="comparison-caption">A useful starting point, but the system purpose and sign-in help were less prominent.</p>
+          </article>
+
+          <article class="comparison-card">
+            <div class="comparison-card-heading">
+              <span class="comparison-label comparison-label-after">AFTER</span>
+              <h3>Redesigned sign-in</h3>
+              <p>Purpose, key benefits, and form guidance are grouped more clearly.</p>
+            </div>
+            <div class="comparison-preview comparison-preview-after" aria-label="Preview of the redesigned sign-in interface">
+              <div class="comparison-after-showcase">
+                <span class="comparison-after-brand"><b>CD</b><span><strong>Capstone Defense</strong><small>Scheduling workspace</small></span></span>
+                <div>
+                  <p>DEFENSE MANAGEMENT, SIMPLIFIED</p>
+                  <h3>Make every defense day run smoothly.</h3>
+                  <span>One clear workspace for schedules, panelist availability, and student groups.</span>
+                  <ul>
+                    <li><b>01</b><span><strong>Plan with clarity</strong><small>Keep rooms, groups, and panels in sync.</small></span></li>
+                    <li><b>02</b><span><strong>Catch conflicts early</strong><small>Review availability before publishing.</small></span></li>
+                  </ul>
+                </div>
+                <small>Secure, role-based access &bull; ELEC3 Department</small>
+              </div>
+              <div class="comparison-after-form">
+                <div>
+                  <p>WELCOME BACK</p>
+                  <h3>Sign in to continue</h3>
+                  <span>Use your account to open your scheduling workspace.</span>
+                  <label>Email address</label>
+                  <span class="comparison-input">name@example.com</span>
+                  <label>Password</label>
+                  <span class="comparison-input">Enter your password</span>
+                  <span class="comparison-checkbox">Remember my email</span>
+                  <span class="comparison-button">Sign in <b>&rarr;</b></span>
+                  <small>Having trouble signing in? Contact your system coordinator.</small>
+                </div>
+              </div>
+            </div>
+            <p class="comparison-caption">The current sign-in page keeps the form compact and adds context and coordinator help.</p>
+          </article>
+        </div>
+
+        <h3 class="comparison-subheading">What changed on the login screen</h3>
+        <div class="comparison-table-wrap">
+          <table class="comparison-table">
+            <thead><tr><th>Before</th><th>After</th><th>Why it matters</th></tr></thead>
+            <tbody>
+              <tr><td>Department name and a long, three-line slogan.</td><td>Capstone Defense branding and “Make every defense day run smoothly.”</td><td>Visitors learn what the workspace does in one glance.</td></tr>
+              <tr><td>One general description of the system.</td><td>Short description plus three concrete benefits.</td><td>Coordinators, panelists, and student groups can recognize the tools they need.</td></tr>
+              <tr><td>“Welcome back” and “Sign in to access your dashboard.”</td><td>“Sign in to continue,” clear field labels, and coordinator help.</td><td>Sets expectations and gives users a next step when they need support.</td></tr>
+              <tr><td>Mobile branding used a generic graduation symbol.</td><td>Compact Capstone Defense mark and workspace name.</td><td>The system keeps its identity when the showcase panel is hidden on phones.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="comparison-note">This review covers frontend layout and interaction. Dashboard totals and schedules continue to come from the existing API; this page does not claim changes to authentication or data storage.</p>
+    </main>
+  </body>
+</html>
