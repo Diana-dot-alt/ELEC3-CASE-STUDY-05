@@ -264,6 +264,11 @@ JOIN class_list ON class_list.email IN (
   'diana.lopez@student.local'
 )
 WHERE student_groups.group_name = 'Team Alpha'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM group_members
+    WHERE group_members.group_id = student_groups.id
+  )
 ON CONFLICT (group_id, student_id) WHERE student_id IS NOT NULL DO NOTHING;
 
 INSERT INTO rooms (room_name, capacity, location, is_active)
