@@ -20,6 +20,16 @@ async function listSchedules(req, res, next) {
   } catch (error) {
     next(error);
   }
+
+}
+
+async function searchSchedules(req, res, next) {
+  try {
+    const schedules = await scheduleService.searchSchedules(req.query.q);
+    sendSuccess(res, 200, "Defense schedules searched successfully.", schedules);
+  } catch (error) {
+    next(error);
+  }
 }
 
 // ==========================================
@@ -153,6 +163,21 @@ async function cancelSchedule(req, res, next) {
   } catch (error) {
     next(error);
   }
+
+}
+
+async function moveSchedule(req, res, next) {
+  try {
+    const id = scheduleService.parsePositiveInteger(req.params.id);
+    if (!id) {
+      throw new AppError("Schedule ID must be a positive integer.", 400);
+    }
+
+    const schedule = await scheduleService.moveSchedule(id, req.body);
+    sendSuccess(res, 200, "Defense schedule moved successfully.", schedule);
+  } catch (error) {
+    next(error);
+  }
 }
 
 // ==========================================
@@ -208,10 +233,12 @@ async function publishSchedule(req, res, next) {
 
 module.exports = {
   listSchedules,
+  searchSchedules,
   getSchedule,
   createSchedule,
   checkScheduleConflicts,
   updateSchedule,
+  moveSchedule,
   cancelSchedule,
   listPendingSchedules,
   publishSchedule

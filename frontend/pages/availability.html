@@ -17,7 +17,7 @@
         }
       };
     </script>
-    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/style.css?v=8" />
     <script src="../assets/js/api.js" defer></script>
     <script src="../assets/js/availability.js" defer></script>
   </head>
@@ -96,6 +96,20 @@
                   aria-label="Filter by date"
                 />
               </div>
+            </div>
+            <div class="availability-calendar-shell">
+              <div class="availability-calendar-header">
+                <div>
+                  <p>Panelist availability calendar</p>
+                  <h2 id="availabilityCalendarTitle"></h2>
+                </div>
+                <div>
+                  <button id="availabilityPreviousMonth" type="button" aria-label="Previous month">Previous</button>
+                  <button id="availabilityToday" type="button">Today</button>
+                  <button id="availabilityNextMonth" type="button" aria-label="Next month">Next</button>
+                </div>
+              </div>
+              <div id="availabilityCalendar" class="availability-calendar"></div>
             </div>
             <div class="overflow-x-auto">
               <table class="availability-table w-full">

@@ -7,8 +7,6 @@ const form = document.getElementById("panelistForm");
 
 const nameInput = document.getElementById("panelistName");
 const emailInput = document.getElementById("panelistEmail");
-const passwordInput = document.getElementById("panelistPassword");
-const passwordField = document.getElementById("panelistPasswordField");
 
 const departmentInput = document.getElementById("panelistDepartment");
 const specializationInput = document.getElementById("panelistSpecialization");
@@ -50,7 +48,6 @@ function clearFormErrors() {
   [
     nameInput,
     emailInput,
-    passwordInput,
     departmentInput,
     specializationInput
   ].forEach(input => setError(input, ""));
@@ -165,6 +162,12 @@ function renderPanelists() {
                 </button>`
               : ""
           }
+          <button
+            type="button"
+            class="delete-panelist rounded-md border px-3 py-1.5 text-xs font-bold text-red-600"
+            data-id="${Number(panelist.id)}">
+            Delete
+          </button>
 
         </td>
       </tr>
@@ -190,14 +193,6 @@ function openModal(panelist = null) {
 
   document.getElementById("panelistModalTitle").textContent =
     panelist ? "Edit Panelist" : "Add Panelist";
-
-  // Always show specialization field
-  specializationField.classList.remove("hidden");
-  specializationInput.required = true;
-
-  // Password is only required when adding
-  passwordField.classList.toggle("hidden", Boolean(panelist));
-  passwordInput.required = !panelist;
 
   if (panelist) {
     nameInput.value = panelist.name || "";
@@ -246,23 +241,6 @@ function validate() {
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim())
   ) {
     setError(emailInput, "Enter a valid email address.");
-    isValid = false;
-  }
-
-  if (!departmentInput.value.trim()) {
-    setError(departmentInput, "Department is required.");
-    isValid = false;
-  }
-
-  // Required for both Add and Edit
-  if (!specializationInput.value.trim()) {
-    setError(specializationInput, "Specialization is required.");
-    isValid = false;
-  }
-
-  // Password required only when adding
-  if (!editingId && passwordInput.value.length < 8) {
-    setError(passwordInput, "Password must be at least 8 characters.");
     isValid = false;
   }
 
@@ -316,11 +294,6 @@ form.addEventListener("submit", async event => {
     status: statusInput.value.toLowerCase()
   };
 
-  // Password is only sent when creating a new panelist
-  if (!editingId) {
-    panelistData.password = passwordInput.value;
-  }
-
   try {
     if (editingId) {
       await window.CapstoneApi.request(
@@ -357,6 +330,7 @@ form.addEventListener("submit", async event => {
 tableBody.addEventListener("click", async event => {
   const edit = event.target.closest(".edit-panelist");
   const deactivate = event.target.closest(".deactivate-panelist");
+  const remove = event.target.closest(".delete-panelist");
 
   // EDIT
   if (edit) {
@@ -384,9 +358,19 @@ tableBody.addEventListener("click", async event => {
           method: "PATCH"
         }
       );
-
       await loadPanelists();
+    } catch (error) {
+      showFormError(error);
+    }
+  }
 
+  if (remove && window.confirm("Delete this panelist?")) {
+    try {
+      await window.CapstoneApi.request(
+        `/panelists/${remove.dataset.id}`,
+        { method: "DELETE" }
+      );
+      await loadPanelists();
     } catch (error) {
       showFormError(error);
     }

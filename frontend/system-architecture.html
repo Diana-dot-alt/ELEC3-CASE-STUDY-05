@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#4a202c" />
+    <title>System Architecture | Capstone Defense Scheduling System</title>
+    <link rel="stylesheet" href="assets/css/style.css" />
+  </head>
+  <body class="comparison-page">
+    <main class="comparison-main how-page architecture-main">
+      <nav class="info-page-nav" aria-label="Project information">
+        <a href="how-it-works.html">How it Works</a>
+        <a href="ui-before-and-after.html">UI before and after</a>
+        <a href="system-architecture.html" aria-current="page">System architecture</a>
+        <a class="info-page-nav-back" href="login.html">&larr; Back to sign in</a>
+      </nav>
+
+      <header class="how-hero architecture-hero">
+        <p>CAPSTONE DEFENSE SCHEDULING SYSTEM</p>
+        <h1>System architecture</h1>
+        <span>A view of how the browser, API, database, and email service work together.</span>
+      </header>
+
+      <section class="architecture-section" aria-labelledby="architectureOverviewTitle">
+        <div class="how-section-heading">
+          <p>APPLICATION OVERVIEW</p>
+          <h2 id="architectureOverviewTitle">From a coordinator action to stored, shared schedules</h2>
+        </div>
+
+        <div class="architecture-diagram" aria-label="System architecture diagram">
+          <div class="architecture-core-flow">
+            <article class="architecture-node architecture-node-client">
+              <span class="architecture-node-kicker">01 / CLIENT</span>
+              <h3>Browser interface</h3>
+              <p>HTML, CSS, and JavaScript pages for coordinators, panelists, and student accounts.</p>
+              <ul>
+                <li>Shared API client sends JSON requests.</li>
+                <li>Bearer token is attached to protected requests.</li>
+              </ul>
+            </article>
+
+            <span class="architecture-connector" aria-hidden="true">&harr;</span>
+
+            <article class="architecture-node architecture-node-api">
+              <span class="architecture-node-kicker">02 / APPLICATION</span>
+              <h3>Node.js + Express API</h3>
+              <p>REST routes pass work to controllers and services that apply scheduling rules.</p>
+              <ul>
+                <li>JWT authentication and role authorization.</li>
+                <li>Conflict checks and schedule publishing.</li>
+              </ul>
+            </article>
+
+            <span class="architecture-connector" aria-hidden="true">&harr;</span>
+
+            <article class="architecture-node architecture-node-data">
+              <span class="architecture-node-kicker">03 / PERSISTENCE</span>
+              <h3>PostgreSQL</h3>
+              <p>Stores accounts and the system's scheduling records.</p>
+              <ul>
+                <li>Groups, panelists, availability, and rooms.</li>
+                <li>Schedules and invitation result logs.</li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="architecture-email-branch">
+            <p class="architecture-branch-label">PUBLISHING PATH / STARTED BY THE COORDINATOR</p>
+            <div class="architecture-email-flow">
+              <article class="architecture-node architecture-node-email">
+                <span class="architecture-node-kicker">EXPRESS SERVICE</span>
+                <h3>PDF + email service</h3>
+                <p>Reads schedule recipients, creates a PDF with pdf-lib, and records each API result.</p>
+              </article>
+
+              <span class="architecture-connector" aria-hidden="true">&rarr;</span>
+
+              <article class="architecture-node architecture-node-external">
+                <span class="architecture-node-kicker">EXTERNAL SERVICE</span>
+                <h3>Google Gmail API</h3>
+                <p>OAuth 2.0 authorizes the backend to send messages with the Gmail send scope.</p>
+              </article>
+
+              <span class="architecture-connector" aria-hidden="true">&rarr;</span>
+
+              <article class="architecture-node architecture-node-recipients">
+                <span class="architecture-node-kicker">RECIPIENTS</span>
+                <h3>Students + panelists</h3>
+                <p>Each assigned recipient receives an individual schedule invitation with its PDF copy.</p>
+              </article>
+            </div>
+          </div>
+
+          <p class="architecture-runtime-note">
+            The Express server initializes the database schema at startup and serves the frontend and API from one URL. Local development can also serve the frontend separately.
+          </p>
+        </div>
+      </section>
+
+      <section class="architecture-section architecture-flow-section" aria-labelledby="architectureFlowTitle">
+        <div class="how-section-heading">
+          <p>REQUEST AND DATA FLOW</p>
+          <h2 id="architectureFlowTitle">What happens behind the interface?</h2>
+        </div>
+
+        <ol class="architecture-flow-list">
+          <li>
+            <span>01</span>
+            <div>
+              <h3>Sign in</h3>
+              <p>The authentication route checks the account and returns a signed token for the client.</p>
+            </div>
+          </li>
+          <li>
+            <span>02</span>
+            <div>
+              <h3>Authorize each request</h3>
+              <p>Protected routes verify the bearer token and enforce the role required for that operation.</p>
+            </div>
+          </li>
+          <li>
+            <span>03</span>
+            <div>
+              <h3>Read and update schedules</h3>
+              <p>Controllers and services apply the scheduling workflow and use a PostgreSQL connection pool for persistent data.</p>
+            </div>
+          </li>
+          <li>
+            <span>04</span>
+            <div>
+              <h3>Publish invitations</h3>
+              <p>The email service creates a PDF, calls Gmail for each pending recipient, and stores the result for the coordinator to review.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <footer class="how-footer">
+        <p>Want to see the user-facing workflow?</p>
+        <a href="how-it-works.html">Explore how it works <span aria-hidden="true">&rarr;</span></a>
+      </footer>
+    </main>
+  </body>
+</html>

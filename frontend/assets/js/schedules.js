@@ -8,11 +8,13 @@ const form = document.getElementById("scheduleForm");
 const formNotice = document.getElementById("scheduleFormNotice");
 
 const groupInput = document.getElementById("scheduleGroup");
+const titleInput = document.getElementById("scheduleTitle");
 const dateInput = document.getElementById("scheduleDate");
 const startInput = document.getElementById("scheduleStart");
 const endInput = document.getElementById("scheduleEnd");
 const roomInput = document.getElementById("scheduleRoom");
 const panelistInputs = document.getElementById("schedulePanelists");
+const descriptionInput = document.getElementById("scheduleDescription");
 
 let schedules = [];
 let groups = [];
@@ -311,14 +313,18 @@ function renderSchedules() {
                       Edit
                     </button>
 
-                    <button
-                      type="button"
-                      class="cancel-schedule rounded-md border px-3 py-1.5 text-xs font-bold text-red-600"
-                      data-id="${schedule.id}">
-                      Cancel
-                    </button>
                   `
-                  : '<span class="text-xs text-slate-400">No actions</span>'
+                  : ""
+              }
+              ${
+                schedule.status !== "cancelled"
+                  ? `<button
+                    type="button"
+                    class="cancel-schedule rounded-md border px-3 py-1.5 text-xs font-bold text-red-600"
+                    data-id="${schedule.id}">
+                    Cancel
+                  </button>`
+                  : '<span class="text-xs text-slate-400">Cancelled</span>'
               }
             </td>
           </tr>
@@ -353,6 +359,8 @@ function openModal(schedule = null) {
     const groupId = getGroupId(schedule);
     const roomId = getRoomId(schedule);
     const selectedIds = getPanelistIds(schedule);
+    titleInput.value = getValue(schedule, "scheduleTitle") || schedule.projectTitle || "";
+    descriptionInput.value = getValue(schedule, "description") || "";
 
     groupInput.value = String(groupId);
 
@@ -387,6 +395,7 @@ form.addEventListener("submit", async (event) => {
 
   if (
     !groupInput.value ||
+    !titleInput.value.trim() ||
     !dateInput.value ||
     !startInput.value ||
     !endInput.value ||
@@ -412,11 +421,13 @@ form.addEventListener("submit", async (event) => {
   const requestBody = {
     studentGroupId: Number(groupInput.value),
     projectTitle: group.projectTitle,
+    scheduleTitle: titleInput.value.trim(),
     defenseDate: dateInput.value,
     startTime: startInput.value,
     endTime: endInput.value,
     roomId: Number(roomInput.value),
-    panelistIds: selectedPanelists
+    panelistIds: selectedPanelists,
+    description: descriptionInput.value.trim()
   };
 
   try {

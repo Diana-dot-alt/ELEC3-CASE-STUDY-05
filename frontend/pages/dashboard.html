@@ -1,81 +1,401 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Coordinator Dashboard | Capstone Defense Scheduling System</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schedule Calendar | Capstone Defense Scheduling System</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script>tailwind.config={theme:{extend:{colors:{navy:{700:"#1e3a5f",800:"#172f4f",900:"#10243d"}},fontFamily:{sans:["Inter","Segoe UI","Arial","sans-serif"]}}}};</script>
-  <link rel="stylesheet" href="../assets/css/style.css" /><script src="../assets/js/api.js" defer></script><script src="../assets/js/dashboard.js?v=2" defer></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: { 700: "#1e3a5f", 800: "#172f4f", 900: "#10243d" }
+          },
+          fontFamily: {
+            sans: ["Inter", "Segoe UI", "Arial", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="../assets/css/style.css?v=10" />
+  <script src="../assets/js/api.js?v=5" defer></script>
+  <script src="../assets/js/dashboard.js?v=12" defer></script>
 </head>
-<body class="bg-slate-100 font-sans text-slate-800">
-<div class="dashboard-shell">
+<body class="calendar-page">
   <div id="dashboardOverlay" class="dashboard-overlay"></div>
-  <aside id="dashboardSidebar" class="dashboard-sidebar flex flex-col bg-navy-900 px-4 py-5 text-white" aria-label="Main navigation">
-    <div class="flex items-center gap-3 px-1"><div class="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-navy-900">&#127891;</div><div><p class="text-sm font-bold">Defense System</p><p class="text-xs text-slate-400">Coordinator Portal</p></div></div>
-    <nav class="mt-8 space-y-1">
-      <a class="sidebar-link is-active" href="dashboard.html">Dashboard</a>
-      <a class="sidebar-link" href="panelists.html">Panelists</a>
-      <a class="sidebar-link" href="availability.html">Availability</a>
-      <a class="sidebar-link" href="students.html">Student Groups</a>
-      <a class="sidebar-link" href="rooms.html">Rooms</a>
-      <a class="sidebar-link" href="schedules.html">Defense Schedules</a>
-      <a class="sidebar-link" href="publishing.html">Review &amp; Publish</a>
-    </nav>
+
+  <aside id="dashboardSidebar" class="calendar-sidebar" aria-label="Calendar navigation">
+    <div class="calendar-brand">
+      <span class="calendar-brand-mark" aria-hidden="true">CD</span>
+      <span>
+        <strong>Defense Desk</strong>
+        <small>Scheduling workspace</small>
+      </span>
+      <button id="closeCalendarSidebar" class="calendar-icon-button calendar-sidebar-close" type="button" aria-label="Close navigation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <section class="calendar-sidebar-section" aria-labelledby="miniCalendarTitle">
+      <div class="calendar-sidebar-heading">
+        <h2 id="miniCalendarTitle">Mini calendar</h2>
+        <div>
+          <button id="miniPreviousMonth" class="calendar-icon-button" type="button" aria-label="Previous month">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button id="miniNextMonth" class="calendar-icon-button" type="button" aria-label="Next month">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </div>
+      <p id="miniCalendarLabel" class="mini-calendar-label"></p>
+      <div class="mini-calendar-weekdays" aria-hidden="true">
+        <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+      </div>
+      <div id="miniCalendarGrid" class="mini-calendar-grid"></div>
+    </section>
+
+    <section class="calendar-sidebar-section" aria-label="Search schedules">
+      <label class="calendar-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="scheduleSearch" type="search" placeholder="Search schedules" autocomplete="off" />
+      </label>
+      <div id="scheduleSearchResults" class="schedule-search-results" hidden></div>
+    </section>
+
+    <section class="calendar-sidebar-section" aria-labelledby="myCalendarsTitle">
+      <h2 id="myCalendarsTitle" class="calendar-sidebar-title">My Calendars</h2>
+      <label class="calendar-filter-option">
+        <input type="checkbox" data-status-filter="published" checked />
+        <span class="calendar-filter-dot calendar-filter-dot-published"></span>
+        Published defenses
+      </label>
+      <label class="calendar-filter-option">
+        <input type="checkbox" data-status-filter="draft" checked />
+        <span class="calendar-filter-dot calendar-filter-dot-draft"></span>
+        Draft defenses
+      </label>
+      <label class="calendar-filter-option">
+        <input type="checkbox" data-status-filter="cancelled" />
+        <span class="calendar-filter-dot calendar-filter-dot-cancelled"></span>
+        Cancelled defenses
+      </label>
+    </section>
+
+    <section class="calendar-sidebar-section calendar-shortcuts" aria-labelledby="shortcutsTitle">
+      <h2 id="shortcutsTitle" class="calendar-sidebar-title">Shortcuts</h2>
+      <a href="availability.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+        Panelist availability
+      </a>
+      <a href="students.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 10 10-5 10 5-10 5-10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        Groups &amp; students
+      </a>
+      <a href="panelists.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/></svg>
+        Panelist management
+      </a>
+    </section>
+
+    <div class="calendar-sidebar-footer">
+      <span id="calendarUserInitials">C</span>
+      <div><strong id="calendarUserName">Coordinator</strong><small>Coordinator account</small></div>
+      <a href="../login.html" aria-label="Sign out">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+      </a>
+    </div>
   </aside>
-  <main class="dashboard-main">
-    <header class="sticky top-0 z-20 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between"><div class="flex items-center gap-3"><button id="menuButton" type="button" class="rounded-lg border border-slate-200 px-3 py-2 lg:hidden" aria-expanded="false">Menu</button><div><p class="text-xs uppercase text-slate-400">Coordinator</p><h1 class="text-xl font-bold text-navy-900">Dashboard</h1></div></div><a href="../login.html" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold">Sign out</a></div>
+
+  <main class="calendar-main">
+    <header class="calendar-toolbar">
+      <div class="calendar-toolbar-leading">
+        <button id="menuButton" class="calendar-menu-button" type="button" aria-expanded="false" aria-label="Open navigation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="calendar-brand-title">
+          <span class="calendar-brand-mark" aria-hidden="true">CD</span>
+          <div>
+            <strong>Defense Calendar</strong>
+            <small>Coordinator workspace</small>
+          </div>
+        </div>
+      </div>
+      <div class="calendar-toolbar-actions">
+        <button id="todayButton" class="calendar-secondary-button" type="button">Today</button>
+        <div class="calendar-nav-buttons">
+          <button id="previousPeriod" class="calendar-icon-button" type="button" aria-label="Previous period">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button id="nextPeriod" class="calendar-icon-button" type="button" aria-label="Next period">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+        <div class="calendar-view-switcher" role="group" aria-label="Calendar view">
+          <button type="button" data-calendar-view="day">Day</button>
+          <button type="button" data-calendar-view="week">Week</button>
+          <button type="button" data-calendar-view="month" class="is-active">Month</button>
+        </div>
+        <div class="create-menu-wrap">
+          <button id="createScheduleButton" class="create-menu-button" type="button" aria-haspopup="menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Create
+          </button>
+          <div id="createMenu" class="create-menu" role="menu" hidden>
+            <button type="button" role="menuitem" data-open-workflow="group">
+              <span>+</span>
+              <span><strong>Add Group</strong><small>Create a four-member student group</small></span>
+            </button>
+            <button type="button" role="menuitem" data-open-workflow="panelist">
+              <span>+</span>
+              <span><strong>Add Panelist</strong><small>Register a defense panelist</small></span>
+            </button>
+            <button type="button" role="menuitem" data-open-workflow="schedule">
+              <span>+</span>
+              <span><strong>Add Schedule</strong><small>Create a defense schedule</small></span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <nav class="calendar-primary-nav" aria-label="Coordinator navigation">
+        <button type="button" data-open-workflow="class-list">Class List</button>
+        <button type="button" data-open-workflow="panelist">Panel List</button>
+        <a href="students.html">Groups</a>
+        <a href="availability.html">Availability</a>
+        <a href="publishing.html">Publishing</a>
+      </nav>
+      <div class="calendar-toolbar-title">
+        <h1 id="calendarRangeTitle">Defense Schedule</h1>
+      </div>
     </header>
-    <div class="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
-      <section class="mb-6"><h2 class="text-xl font-bold text-navy-900">Welcome, Coordinator!</h2><p class="text-sm text-slate-500">Here is an overview of defense scheduling activities.</p></section>
-      <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <article class="summary-card p-5"><p class="text-xs font-bold text-slate-400">PANELISTS</p><p id="totalPanelists" class="mt-3 text-3xl font-bold text-navy-900">0</p></article>
-        <article class="summary-card p-5"><p class="text-xs font-bold text-slate-400">STUDENT GROUPS</p><p id="totalGroups" class="mt-3 text-3xl font-bold text-navy-900">0</p></article>
-        <article class="summary-card p-5"><p class="text-xs font-bold text-slate-400">ROOMS</p><p id="totalRooms" class="mt-3 text-3xl font-bold text-navy-900">0</p></article>
-        <article class="summary-card p-5"><p class="text-xs font-bold text-slate-400">DRAFT SESSIONS</p><p id="draftSessions" class="mt-3 text-3xl font-bold text-navy-900">0</p></article>
-        <article class="summary-card p-5"><p class="text-xs font-bold text-slate-400">PUBLISHED</p><p id="publishedSessions" class="mt-3 text-3xl font-bold text-navy-900">0</p></article>
-      </section>
-      <section class="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 class="font-bold text-navy-900">Recent Defense Schedules</h2><p class="text-xs text-slate-500">Latest defense session activity</p></div><input id="scheduleSearch" type="search" class="management-input sm:w-72" placeholder="Search schedules..." /></div>
-        <div class="overflow-x-auto"><table class="dashboard-table w-full"><thead><tr class="bg-slate-50 text-left text-xs uppercase text-slate-500"><th class="px-5 py-3">Date &amp; Time</th><th class="px-5 py-3">Group</th><th class="px-5 py-3">Project Title</th><th class="px-5 py-3">Room</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Action</th></tr></thead><tbody id="scheduleTableBody"></tbody></table></div>
-      </section>
-    </div>
-    <footer class="pb-6 text-center text-xs text-slate-400">&copy; <span id="currentYear"></span> Capstone Defense Scheduling System</footer>
+
+    <section class="calendar-content" aria-label="Defense schedule calendar">
+      <div id="calendarStatus" class="calendar-status" role="status"></div>
+      <div id="calendarViewport" class="calendar-viewport"></div>
+    </section>
   </main>
-</div>
-<div id="scheduleDetailsModal" class="management-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="scheduleDetailTitle">
-  <div class="management-modal-panel">
-    <div class="flex items-center justify-between border-b border-slate-200 px-6 py-5">
-      <h2 id="scheduleDetailTitle" class="text-lg font-bold text-navy-900">Defense Schedule</h2>
-      <button id="closeScheduleDetails" type="button" class="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+
+  <div id="scheduleDetailsModal" class="management-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="scheduleDetailTitle">
+    <div class="management-modal-panel calendar-details-panel">
+      <div class="flex items-center justify-between border-b border-slate-200 px-6 py-5">
+        <div>
+          <p class="text-xs font-bold uppercase text-slate-400">Schedule details</p>
+          <h2 id="scheduleDetailTitle" class="text-lg font-bold text-navy-900">Defense Schedule</h2>
+        </div>
+        <button id="closeScheduleDetails" type="button" class="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100">Close</button>
+      </div>
+      <dl class="grid gap-4 px-6 py-5 sm:grid-cols-2">
+        <div>
+          <dt>Student Group</dt>
+          <dd id="scheduleDetailGroup"></dd>
+        </div>
+        <div>
+          <dt>Date &amp; Time</dt>
+          <dd id="scheduleDetailDateTime"></dd>
+        </div>
+        <div class="sm:col-span-2">
+          <dt>Project Title</dt>
+          <dd id="scheduleDetailProject"></dd>
+        </div>
+        <div>
+          <dt>Room</dt>
+          <dd id="scheduleDetailRoom"></dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd id="scheduleDetailStatus"></dd>
+        </div>
+        <div class="sm:col-span-2">
+          <dt>Assigned Panelists</dt>
+          <dd id="scheduleDetailPanelists"></dd>
+        </div>
+        <div class="sm:col-span-2">
+          <dt>Student Members</dt>
+          <dd id="scheduleDetailMembers"></dd>
+        </div>
+        <div class="sm:col-span-2">
+          <dt>Description / Remarks</dt>
+          <dd id="scheduleDetailDescription"></dd>
+        </div>
+      </dl>
+      <div class="calendar-details-actions">
+        <a id="editScheduleLink" href="schedules.html">Edit schedule</a>
+        <button id="cancelScheduleButton" type="button">Cancel schedule</button>
+        <button id="closeScheduleDetailsFooter" type="button">Close</button>
+      </div>
     </div>
-    <dl class="grid gap-4 px-6 py-5 sm:grid-cols-2">
-      <div>
-        <dt class="text-xs font-bold uppercase text-slate-400">Student Group</dt>
-        <dd id="scheduleDetailGroup" class="mt-1 text-slate-700"></dd>
-      </div>
-      <div>
-        <dt class="text-xs font-bold uppercase text-slate-400">Date &amp; Time</dt>
-        <dd id="scheduleDetailDateTime" class="mt-1 text-slate-700"></dd>
-      </div>
-      <div class="sm:col-span-2">
-        <dt class="text-xs font-bold uppercase text-slate-400">Project Title</dt>
-        <dd id="scheduleDetailProject" class="mt-1 text-slate-700"></dd>
-      </div>
-      <div>
-        <dt class="text-xs font-bold uppercase text-slate-400">Room</dt>
-        <dd id="scheduleDetailRoom" class="mt-1 text-slate-700"></dd>
-      </div>
-      <div>
-        <dt class="text-xs font-bold uppercase text-slate-400">Status</dt>
-        <dd id="scheduleDetailStatus" class="mt-1 text-slate-700"></dd>
-      </div>
-      <div class="sm:col-span-2">
-        <dt class="text-xs font-bold uppercase text-slate-400">Assigned Panelists</dt>
-        <dd id="scheduleDetailPanelists" class="mt-1 text-slate-700"></dd>
-      </div>
-    </dl>
   </div>
-</div>
+
+  <div id="createScheduleModal" class="management-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="createScheduleModalTitle">
+    <div class="management-modal-panel schedule-workflow-panel">
+      <div class="schedule-workflow-header">
+        <div>
+          <p>Calendar workflow</p>
+          <h2 id="createScheduleModalTitle">Create Schedule</h2>
+        </div>
+        <button id="closeCreateScheduleModal" type="button" aria-label="Close schedule workflow">Close</button>
+      </div>
+
+      <div id="workflowNotice" class="schedule-workflow-notice is-hidden" role="status"></div>
+
+      <section class="schedule-workflow-section is-active" data-workflow-panel="class-list">
+        <div class="workflow-section-heading">
+          <div>
+            <h3>Class List</h3>
+            <p>Add and maintain students who can be assigned to groups.</p>
+          </div>
+          <input id="classListSearch" type="search" placeholder="Search students" aria-label="Search class list" />
+        </div>
+        <form id="classListForm" novalidate class="workflow-form">
+          <input id="classListStudentId" type="hidden" />
+          <div>
+            <label for="classListFullName">Full name</label>
+            <input id="classListFullName" type="text" autocomplete="name" required />
+          </div>
+          <div>
+            <label for="classListEmail">Email address</label>
+            <input id="classListEmail" type="email" autocomplete="email" required />
+          </div>
+          <div>
+            <label for="classListSection">Class or section</label>
+            <input id="classListSection" type="text" placeholder="Optional" />
+          </div>
+          <div class="workflow-form-actions">
+            <button id="resetClassListButton" type="button">Clear</button>
+            <button type="submit">Save Student</button>
+          </div>
+        </form>
+        <div class="workflow-table-wrap">
+          <table>
+            <thead><tr><th>Student</th><th>Email</th><th>Section</th><th>Actions</th></tr></thead>
+            <tbody id="classListTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="schedule-workflow-section" data-workflow-panel="group">
+        <div class="workflow-section-heading">
+          <div>
+            <h3>Student Group</h3>
+            <p>Select exactly four students from the class list.</p>
+          </div>
+        </div>
+        <form id="groupWorkflowForm" novalidate class="workflow-form">
+          <input id="groupWorkflowId" type="hidden" />
+          <div>
+            <label for="groupWorkflowName">Group name</label>
+            <input id="groupWorkflowName" type="text" required />
+          </div>
+          <div>
+            <label for="groupWorkflowProject">Project title</label>
+            <input id="groupWorkflowProject" type="text" required />
+          </div>
+          <div class="workflow-full-width">
+            <label for="groupMemberSearch">Search class list</label>
+            <input id="groupMemberSearch" type="search" placeholder="Search by student name or email" autocomplete="off" />
+            <div id="groupMemberResults" class="workflow-search-results" hidden></div>
+          </div>
+          <div class="workflow-full-width">
+            <div class="workflow-selection-heading">
+              <strong>Selected members</strong>
+              <span id="groupMemberCount">0 of 4 selected</span>
+            </div>
+            <div id="selectedGroupMembers" class="workflow-selected-list"></div>
+          </div>
+          <div class="workflow-form-actions workflow-full-width">
+            <button id="resetGroupWorkflowButton" type="button">Clear</button>
+            <button type="submit">Save Group</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="schedule-workflow-section" data-workflow-panel="panelist">
+        <div class="workflow-section-heading">
+          <div>
+            <h3>Panelist List</h3>
+            <p>Register panelists by name and Gmail address.</p>
+          </div>
+          <input id="panelistWorkflowSearch" type="search" placeholder="Search panelists" aria-label="Search panelists" />
+        </div>
+        <form id="panelistWorkflowForm" novalidate class="workflow-form">
+          <input id="panelistWorkflowId" type="hidden" />
+          <div>
+            <label for="panelistWorkflowName">Full name</label>
+            <input id="panelistWorkflowName" type="text" autocomplete="name" required />
+          </div>
+          <div>
+            <label for="panelistWorkflowEmail">Gmail address</label>
+            <input id="panelistWorkflowEmail" type="email" autocomplete="email" required />
+          </div>
+          <div class="workflow-form-actions">
+            <button id="resetPanelistWorkflowButton" type="button">Clear</button>
+            <button type="submit">Save Panelist</button>
+          </div>
+        </form>
+        <div class="workflow-table-wrap">
+          <table>
+            <thead><tr><th>Panelist</th><th>Email</th><th>Actions</th></tr></thead>
+            <tbody id="panelistWorkflowTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="schedule-workflow-section" data-workflow-panel="schedule">
+        <div class="workflow-section-heading">
+          <div>
+            <h3>Add Capstone Schedule</h3>
+            <p>Availability and conflict checks run before the schedule is saved.</p>
+          </div>
+        </div>
+        <form id="scheduleWorkflowForm" novalidate class="workflow-form">
+          <input id="scheduleWorkflowId" type="hidden" />
+          <div class="workflow-full-width">
+            <label for="scheduleWorkflowGroupSearch">Student group</label>
+            <input id="scheduleWorkflowGroupSearch" type="search" placeholder="Search by group name" autocomplete="off" required />
+            <input id="scheduleWorkflowGroupId" type="hidden" />
+            <div id="scheduleWorkflowGroupResults" class="workflow-search-results" hidden></div>
+            <div id="scheduleWorkflowGroupDetails" class="workflow-preview"></div>
+          </div>
+          <div class="workflow-full-width">
+            <label for="scheduleWorkflowPanelistSearch">Panelists</label>
+            <input id="scheduleWorkflowPanelistSearch" type="search" placeholder="Search panelists by name" autocomplete="off" />
+            <div id="scheduleWorkflowPanelistResults" class="workflow-search-results" hidden></div>
+            <div id="scheduleWorkflowSelectedPanelists" class="workflow-selected-list"></div>
+          </div>
+          <div class="workflow-full-width">
+            <label for="scheduleWorkflowTitle">Schedule title</label>
+            <input id="scheduleWorkflowTitle" type="text" required />
+          </div>
+          <div>
+            <label for="scheduleWorkflowDate">Defense date</label>
+            <input id="scheduleWorkflowDate" type="date" required />
+          </div>
+          <div>
+            <label for="scheduleWorkflowRoom">Room</label>
+            <select id="scheduleWorkflowRoom" required><option value="">Select room</option></select>
+          </div>
+          <div>
+            <label for="scheduleWorkflowStart">Start time</label>
+            <input id="scheduleWorkflowStart" type="time" required />
+          </div>
+          <div>
+            <label for="scheduleWorkflowEnd">End time</label>
+            <input id="scheduleWorkflowEnd" type="time" required />
+          </div>
+          <div class="workflow-full-width">
+            <label for="scheduleWorkflowDescription">Description or remarks</label>
+            <textarea id="scheduleWorkflowDescription" rows="3"></textarea>
+          </div>
+          <div id="scheduleWorkflowConflict" class="workflow-conflict is-hidden workflow-full-width" role="alert"></div>
+          <div class="workflow-form-actions workflow-full-width">
+            <button id="resetScheduleWorkflowButton" type="button">Clear</button>
+            <button type="submit">Check &amp; Save Schedule</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
 </body>
 </html>

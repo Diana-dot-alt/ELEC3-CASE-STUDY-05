@@ -160,6 +160,13 @@
               <label for="availabilityEnd">End Time</label>
               <input id="availabilityEnd" type="time" class="management-input w-full" required>
             </div>
+            <div>
+              <label for="availabilityStatus">Status</label>
+              <select id="availabilityStatus" class="management-select w-full">
+                <option value="available">Available</option>
+                <option value="unavailable">Unavailable</option>
+              </select>
+            </div>
           </div>
           <div class="mt-4 flex flex-wrap gap-3">
             <button type="submit" class="h-11 rounded-lg bg-navy-900 px-5 font-bold text-white">
@@ -174,6 +181,18 @@
             </button>
           </div>
         </form>
+
+        <section class="availability-calendar-shell mb-6">
+          <div class="availability-calendar-header">
+            <div><p>My availability calendar</p><h2 id="availabilityCalendarTitle"></h2></div>
+            <div>
+              <button id="availabilityPreviousMonth" type="button" aria-label="Previous month">Previous</button>
+              <button id="availabilityToday" type="button">Today</button>
+              <button id="availabilityNextMonth" type="button" aria-label="Next month">Next</button>
+            </div>
+          </div>
+          <div id="availabilityCalendar" class="availability-calendar"></div>
+        </section>
 
         <!-- SUMMARY -->
         <section class="grid gap-4 sm:grid-cols-2">

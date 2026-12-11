@@ -6,7 +6,7 @@ function validatePanelistInput(body, { required = true } = {}) {
   const errors = [];
 
   if (required) {
-    for (const field of ["name", "email", "department"]) {
+    for (const field of ["name", "email"]) {
       if (typeof body[field] !== "string" || !body[field].trim()) {
         errors.push(`${field} is required`);
       }
@@ -25,8 +25,8 @@ function validatePanelistInput(body, { required = true } = {}) {
   }
 
   if (body.department !== undefined &&
-      (typeof body.department !== "string" || !body.department.trim())) {
-    errors.push("department must be a non-empty string");
+      (typeof body.department !== "string")) {
+    errors.push("department must be a string");
   }
 
   if (body.specialization !== undefined &&
@@ -179,7 +179,7 @@ async function createPanelist(body) {
 }
 
 async function updatePanelist(id, body) {
-  validatePanelistInput(body);
+  validatePanelistInput(body, { required: false });
 
   const client = await pool.connect();
   let transactionStarted = false;
@@ -235,7 +235,7 @@ async function updatePanelist(id, body) {
            specialization = $2
        WHERE id = $3`,
       [
-        body.department.trim(),
+        body.department?.trim() || null,
         body.specialization?.trim() || null,
         id
       ]
@@ -267,6 +267,35 @@ async function deactivatePanelist(id) {
   );
 
   return getPanelistById(id);
+}
+
+async function deletePanelist(id) {
+  const current = await getPanelistById(id);
+  const scheduleResult = await pool.query(
+    `SELECT 1 FROM schedule_panelists WHERE panelist_id = $1 LIMIT 1`,
+    [id]
+  );
+
+  if (scheduleResult.rows.length) {
+    throw new AppError(
+      "This panelist has defense schedules and cannot be permanently deleted. Deactivate them instead.",
+      409
+    );
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("DELETE FROM panelists WHERE id = $1", [id]);
+    await client.query("DELETE FROM users WHERE id = $1", [current.user_id]);
+    await client.query("COMMIT");
+    return current;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function getPublishedPanelistSchedule(user, panelistId) {
@@ -305,10 +334,11 @@ async function getPublishedPanelistSchedule(user, panelistId) {
        sg.project_title,
        COALESCE(
          ARRAY(
-           SELECT DISTINCT gm.student_name
+           SELECT DISTINCT COALESCE(cl.full_name, gm.student_name)
            FROM group_members gm
+           LEFT JOIN class_list cl ON cl.id = gm.student_id
            WHERE gm.group_id = sg.id
-           ORDER BY gm.student_name
+           ORDER BY COALESCE(cl.full_name, gm.student_name)
          ),
          ARRAY[]::text[]
        ) AS student_members
@@ -353,5 +383,6 @@ module.exports = {
   createPanelist,
   updatePanelist,
   deactivatePanelist,
+  deletePanelist,
   getPublishedPanelistSchedule
 };

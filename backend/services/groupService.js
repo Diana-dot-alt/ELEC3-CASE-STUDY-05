@@ -1,7 +1,6 @@
-
 const pool = require("../config/db");
 const AppError = require("../utils/AppError");
-const bcrypt = require("bcryptjs");
+
 const ALLOWED_STATUSES = [
   "active",
   "inactive",
@@ -35,32 +34,16 @@ function validateGroupInput(body) {
     errors.push("projectTitle is required");
   }
 
-  if (
-    typeof body.representativeName !== "string" ||
-    !body.representativeName.trim()
-  ) {
-    errors.push("representativeName is required");
-  }
-
-  if (!isValidEmail(body.representativeEmail)) {
-    errors.push("representativeEmail must be a valid email address");
-  }
-
-  if (
-    body.password !== undefined &&
-    (typeof body.password !== "string" || body.password.length < 8)
-  ) {
-    errors.push("password must be at least 8 characters");
-  }
-
-  if (
-    body.members !== undefined &&
-    (!Array.isArray(body.members) ||
-      body.members.some(
-        (member) => typeof member !== "string" || !member.trim()
-      ))
-  ) {
-    errors.push("members must be an array of non-empty strings");
+  if (!Array.isArray(body.memberIds) || body.memberIds.length !== 4) {
+    errors.push("Exactly four memberIds are required");
+  } else {
+    const memberIds = body.memberIds.map(Number);
+    if (
+      memberIds.some((id) => !Number.isInteger(id) || id <= 0) ||
+      new Set(memberIds).size !== 4
+    ) {
+      errors.push("memberIds must contain four unique positive integers");
+    }
   }
 
   if (body.status !== undefined && !ALLOWED_STATUSES.includes(body.status)) {
@@ -69,22 +52,64 @@ function validateGroupInput(body) {
     );
   }
 
+  if (body.representativeEmail !== undefined &&
+      body.representativeEmail !== null &&
+      body.representativeEmail !== "" &&
+      !isValidEmail(body.representativeEmail)) {
+    errors.push("representativeEmail must be a valid email address");
+  }
+
   if (errors.length > 0) {
     throw new AppError("Invalid student group information.", 400, errors);
   }
 }
 
 function mapGroup(row) {
+  const memberDetails = row.memberDetails || [];
   return {
     id: Number(row.id),
     groupName: row.groupName,
     projectTitle: row.projectTitle,
-    representativeName: row.representativeName,
-    representativeEmail: row.representativeEmail,
-    members: row.members || [],
+    representativeName: row.representativeName || "",
+    representativeEmail: row.representativeEmail || "",
+    memberIds: memberDetails.map((member) => Number(member.id)),
+    memberDetails,
+    members: memberDetails.map((member) => member.fullName),
     status: row.status,
     createdAt: row.createdAt,
   };
+}
+
+function groupSelect(whereClause = "", values = []) {
+  return pool.query(
+    `SELECT
+        sg.id,
+        sg.group_name AS "groupName",
+        sg.project_title AS "projectTitle",
+        sg.representative AS "representativeName",
+        sg.representative_email AS "representativeEmail",
+        COALESCE(
+          JSONB_AGG(
+            JSONB_BUILD_OBJECT(
+              'id', cl.id,
+              'fullName', cl.full_name,
+              'email', cl.email,
+              'classSection', cl.class_section
+            )
+            ORDER BY gm.id
+          ) FILTER (WHERE cl.id IS NOT NULL),
+          '[]'::jsonb
+        ) AS "memberDetails",
+        sg.status,
+        sg.created_at AS "createdAt"
+     FROM student_groups sg
+     LEFT JOIN group_members gm ON gm.group_id = sg.id
+     LEFT JOIN class_list cl ON cl.id = gm.student_id
+     ${whereClause}
+     GROUP BY sg.id
+     ORDER BY sg.group_name ASC`,
+    values
+  );
 }
 
 async function listGroups(query = {}) {
@@ -94,137 +119,90 @@ async function listGroups(query = {}) {
   if (query.search) {
     values.push(`%${String(query.search).trim()}%`);
     conditions.push(
-      `(group_name ILIKE $${values.length}
-        OR project_title ILIKE $${values.length}
-        OR representative ILIKE $${values.length}
-          OR representative_email ILIKE $${values.length}
-          OR EXISTS (
-            SELECT 1
-            FROM group_members gm
-            WHERE gm.group_id = student_groups.id
-              AND gm.student_name ILIKE $${values.length}
-          ))`
+      `(sg.group_name ILIKE $${values.length}
+        OR sg.project_title ILIKE $${values.length}
+        OR EXISTS (
+          SELECT 1 FROM group_members gm
+          JOIN class_list cl ON cl.id = gm.student_id
+          WHERE gm.group_id = sg.id
+            AND (cl.full_name ILIKE $${values.length}
+              OR cl.email ILIKE $${values.length})
+        ))`
     );
   }
 
   if (query.status) {
     const status = String(query.status).trim().toLowerCase();
-
     if (!ALLOWED_STATUSES.includes(status)) {
       throw new AppError("Invalid student group status.", 400);
     }
-
     values.push(status);
-    conditions.push(`status = $${values.length}`);
+    conditions.push(`sg.status = $${values.length}`);
   }
 
   const whereClause = conditions.length
     ? `WHERE ${conditions.join(" AND ")}`
     : "";
-
-  const result = await pool.query(
-    `SELECT
-        id,
-        group_name AS "groupName",
-        project_title AS "projectTitle",
-        representative AS "representativeName",
-        representative_email AS "representativeEmail",
-        COALESCE(
-          ARRAY(
-            SELECT gm.student_name
-            FROM group_members gm
-            WHERE gm.group_id = student_groups.id
-            ORDER BY gm.id
-          ),
-          ARRAY[]::text[]
-        ) AS members,
-        status,
-        created_at AS "createdAt"
-     FROM student_groups
-     ${whereClause}
-     ORDER BY group_name ASC`,
-    values
-  );
-
+  const result = await groupSelect(whereClause, values);
   return result.rows.map(mapGroup);
 }
 
 async function getGroupById(id) {
-  const result = await pool.query(
-    `SELECT
-        id,
-        group_name AS "groupName",
-        project_title AS "projectTitle",
-        representative AS "representativeName",
-        representative_email AS "representativeEmail",
-        COALESCE(
-          ARRAY(
-            SELECT gm.student_name
-            FROM group_members gm
-            WHERE gm.group_id = student_groups.id
-            ORDER BY gm.id
-          ),
-          ARRAY[]::text[]
-        ) AS members,
-        status,
-        created_at AS "createdAt"
-     FROM student_groups
-     WHERE id = $1`,
-    [id]
-  );
+  const groupId = parsePositiveInteger(id);
+  if (!groupId) throw new AppError("Invalid student group ID.", 400);
 
-  if (result.rowCount === 0) {
+  const result = await groupSelect("WHERE sg.id = $1", [groupId]);
+  if (!result.rows.length) {
     throw new AppError("Student group not found.", 404);
   }
-
   return mapGroup(result.rows[0]);
 }
 
-async function checkDuplicates(body, excludeId = null) {
-  const result = await pool.query(
-    `SELECT id, group_name, representative_email
-     FROM student_groups
-     WHERE (
-       LOWER(group_name) = LOWER($1)
-       OR LOWER(representative_email) = LOWER($2)
-     )
-     AND ($3::integer IS NULL OR id <> $3)`,
-    [
-      body.groupName.trim(),
-      body.representativeEmail.trim(),
-      excludeId,
-    ]
+async function checkDuplicates(client, body, excludeId = null) {
+  const result = await client.query(
+    `SELECT id FROM student_groups
+     WHERE LOWER(group_name) = LOWER($1)
+       AND ($2::integer IS NULL OR id <> $2)`,
+    [body.groupName.trim(), excludeId]
   );
 
-  if (result.rows.some(
-    (row) => row.group_name.toLowerCase() === body.groupName.trim().toLowerCase()
-  )) {
+  if (result.rows.length) {
     throw new AppError("Group name already exists.", 409);
-  }
-
-  if (result.rows.some(
-    (row) => row.representative_email.toLowerCase() ===
-      body.representativeEmail.trim().toLowerCase()
-  )) {
-    throw new AppError("Representative email is already assigned to another group.", 409);
   }
 }
 
-async function saveStudentAccount(client, name, email, passwordHash) {
+async function validateMembers(client, memberIds, excludeGroupId = null) {
   const result = await client.query(
-    `INSERT INTO users (full_name, email, password_hash, role, is_active)
-     VALUES ($1, $2, $3, 'student', TRUE)
-     ON CONFLICT (email) DO UPDATE SET
-       full_name = EXCLUDED.full_name,
-       is_active = TRUE
-     WHERE users.role = 'student'
-     RETURNING id`,
-    [name, email, passwordHash]
+    `SELECT id, full_name AS "fullName", email,
+            class_section AS "classSection"
+     FROM class_list
+     WHERE id = ANY($1::integer[])
+       AND is_active = TRUE`,
+    [memberIds]
   );
 
-  if (result.rowCount === 0) {
+  if (result.rows.length !== memberIds.length) {
     throw new AppError(
-      "Representative email is already registered to a non-student account.",
+      "Every group member must be an active student from the class list.",
+      400
+    );
+  }
+
+  const assigned = await client.query(
+    `SELECT cl.full_name AS "fullName", sg.group_name AS "groupName"
+     FROM group_members gm
+     JOIN class_list cl ON cl.id = gm.student_id
+     JOIN student_groups sg ON sg.id = gm.group_id
+     WHERE gm.student_id = ANY($1::integer[])
+       AND sg.status IN ('active', 'pending', 'approved')
+       AND ($2::integer IS NULL OR sg.id <> $2)
+     LIMIT 1`,
+    [memberIds, excludeGroupId]
+  );
+
+  if (assigned.rows.length) {
+    throw new AppError(
+      `${assigned.rows[0].fullName} is already assigned to ${assigned.rows[0].groupName}.`,
       409
     );
   }
@@ -232,59 +210,39 @@ async function saveStudentAccount(client, name, email, passwordHash) {
 
 async function createGroup(body) {
   validateGroupInput(body);
-  await checkDuplicates(body);
-
+  const memberIds = body.memberIds.map(Number);
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('student_groups'))");
+    await checkDuplicates(client, body);
+    await validateMembers(client, memberIds);
 
     const result = await client.query(
       `INSERT INTO student_groups
         (group_name, project_title, representative, representative_email, status)
        VALUES ($1, $2, $3, $4, $5)
-       RETURNING
-         id,
-         group_name AS "groupName",
-         project_title AS "projectTitle",
-         representative AS "representativeName",
-         representative_email AS "representativeEmail",
-         status,
-         created_at AS "createdAt"`,
+       RETURNING id`,
       [
         body.groupName.trim(),
         body.projectTitle.trim(),
-        body.representativeName.trim(),
-        body.representativeEmail.trim().toLowerCase(),
-        body.status || "pending",
+        body.representativeName?.trim() || null,
+        body.representativeEmail?.trim().toLowerCase() || null,
+        body.status || "active",
       ]
     );
 
-    const members = (body.members || []).map((member) => member.trim());
-    if (members.length > 0) {
-      await client.query(
-        `INSERT INTO group_members (group_id, student_name)
-         SELECT $1, member_name
-         FROM UNNEST($2::text[]) AS members(member_name)`,
-        [result.rows[0].id, members]
-      );
-    }
-
-    const representativeEmail = body.representativeEmail.trim().toLowerCase();
-    const password = typeof body.password === "string" && body.password.length >= 8
-      ? body.password
-      : "Student123!";
-    const passwordHash = await bcrypt.hash(password, 10);
-    await saveStudentAccount(
-      client,
-      body.representativeName.trim(),
-      representativeEmail,
-      passwordHash
+    await client.query(
+      `INSERT INTO group_members (group_id, student_id)
+       SELECT $1, student_id
+       FROM UNNEST($2::integer[]) WITH ORDINALITY AS members(student_id, position)
+       ORDER BY position`,
+      [result.rows[0].id, memberIds]
     );
 
     await client.query("COMMIT");
-
-    return mapGroup({ ...result.rows[0], members });
+    return getGroupById(result.rows[0].id);
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -294,15 +252,18 @@ async function createGroup(body) {
 }
 
 async function updateGroup(id, body) {
+  const groupId = parsePositiveInteger(id);
+  if (!groupId) throw new AppError("Invalid student group ID.", 400);
   validateGroupInput(body);
-
-  const existing = await getGroupById(id);
-  await checkDuplicates(body, id);
-
+  const memberIds = body.memberIds.map(Number);
+  const existing = await getGroupById(groupId);
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('student_groups'))");
+    await checkDuplicates(client, body, groupId);
+    await validateMembers(client, memberIds, groupId);
 
     const result = await client.query(
       `UPDATE student_groups
@@ -310,60 +271,35 @@ async function updateGroup(id, body) {
            project_title = $2,
            representative = $3,
            representative_email = $4,
-           status = $5
+           status = $5,
+           updated_at = CURRENT_TIMESTAMP
        WHERE id = $6
-       RETURNING
-         id,
-         group_name AS "groupName",
-         project_title AS "projectTitle",
-         representative AS "representativeName",
-         representative_email AS "representativeEmail",
-         status,
-         created_at AS "createdAt"`,
+       RETURNING id`,
       [
         body.groupName.trim(),
         body.projectTitle.trim(),
-        body.representativeName.trim(),
-        body.representativeEmail.trim().toLowerCase(),
+        body.representativeName?.trim() || null,
+        body.representativeEmail?.trim().toLowerCase() || null,
         body.status || existing.status,
-        id,
+        groupId,
       ]
     );
 
-    if (result.rowCount === 0) {
+    if (!result.rows.length) {
       throw new AppError("Student group not found.", 404);
     }
 
+    await client.query("DELETE FROM group_members WHERE group_id = $1", [groupId]);
     await client.query(
-      "DELETE FROM group_members WHERE group_id = $1",
-      [id]
-    );
-
-    const members = (body.members || []).map((member) => member.trim());
-    if (members.length > 0) {
-      await client.query(
-        `INSERT INTO group_members (group_id, student_name)
-         SELECT $1, member_name
-         FROM UNNEST($2::text[]) AS members(member_name)`,
-        [id, members]
-      );
-    }
-
-    const representativeEmail = body.representativeEmail.trim().toLowerCase();
-    const password = typeof body.password === "string" && body.password.length >= 8
-      ? body.password
-      : "Student123!";
-    const passwordHash = await bcrypt.hash(password, 10);
-    await saveStudentAccount(
-      client,
-      body.representativeName.trim(),
-      representativeEmail,
-      passwordHash
+      `INSERT INTO group_members (group_id, student_id)
+       SELECT $1, student_id
+       FROM UNNEST($2::integer[]) WITH ORDINALITY AS members(student_id, position)
+       ORDER BY position`,
+      [groupId, memberIds]
     );
 
     await client.query("COMMIT");
-
-    return mapGroup({ ...result.rows[0], members });
+    return getGroupById(groupId);
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -373,14 +309,17 @@ async function updateGroup(id, body) {
 }
 
 async function deleteGroup(id) {
+  const groupId = parsePositiveInteger(id);
+  if (!groupId) throw new AppError("Invalid student group ID.", 400);
+
   const result = await pool.query(
     `DELETE FROM student_groups
      WHERE id = $1
      RETURNING id, group_name AS "groupName"`,
-    [id]
+    [groupId]
   );
 
-  if (result.rowCount === 0) {
+  if (!result.rows.length) {
     throw new AppError("Student group not found.", 404);
   }
 
@@ -389,21 +328,14 @@ async function deleteGroup(id) {
 
 async function getPublishedGroupSchedule(user, groupId) {
   if (user.role === "student" && Number(user.studentGroupId) !== groupId) {
-    throw new AppError(
-      "You can only access your own student group schedule.",
-      403
-    );
+    throw new AppError("You can only access your own student group schedule.", 403);
   }
 
   if (!["coordinator", "student"].includes(user.role)) {
-    throw new AppError(
-      "You do not have permission to access student group schedules.",
-      403
-    );
+    throw new AppError("You do not have permission to access student group schedules.", 403);
   }
 
   const group = await getGroupById(groupId);
-
   const result = await pool.query(
     `SELECT
         ds.id,
@@ -411,6 +343,8 @@ async function getPublishedGroupSchedule(user, groupId) {
         TO_CHAR(ds.start_time, 'HH24:MI') AS "startTime",
         TO_CHAR(ds.end_time, 'HH24:MI') AS "endTime",
         ds.defense_type AS "defenseType",
+        ds.schedule_title AS "scheduleTitle",
+        ds.description,
         r.id AS "roomId",
         r.room_name AS "roomName",
         r.location AS "roomLocation",
@@ -423,50 +357,40 @@ async function getPublishedGroupSchedule(user, groupId) {
      LEFT JOIN schedule_panelists sp ON sp.schedule_id = ds.id
      LEFT JOIN panelists p ON p.id = sp.panelist_id
      LEFT JOIN users u ON u.id = p.user_id
-     WHERE ds.group_id = $1
-       AND ds.status = 'published'
+     WHERE ds.group_id = $1 AND ds.status = 'published'
      ORDER BY ds.defense_date, ds.start_time`,
     [groupId]
   );
 
-  const schedules = new Map();
-
-  for (const row of result.rows) {
-    if (!schedules.has(row.id)) {
-      schedules.set(row.id, {
+  const scheduleMap = new Map();
+  result.rows.forEach((row) => {
+    if (!scheduleMap.has(row.id)) {
+      scheduleMap.set(row.id, {
         id: Number(row.id),
         defenseDate: row.defenseDate,
         startTime: row.startTime,
         endTime: row.endTime,
-        defenseType: row.defenseType,
-        room: {
-          id: Number(row.roomId),
-          name: row.roomName,
-          location: row.roomLocation,
-        },
-        studentGroup: {
-          id: group.id,
-          groupName: group.groupName,
-          projectTitle: group.projectTitle,
-          representativeName: group.representativeName,
-        },
+        room: { id: Number(row.roomId), name: row.roomName, location: row.roomLocation },
+        studentGroup: group,
         projectTitle: group.projectTitle,
+        scheduleTitle: row.scheduleTitle || group.projectTitle,
+        description: row.description || "",
         panelists: [],
         status: "published",
       });
     }
 
-    if (row.panelistId !== null) {
-      schedules.get(row.id).panelists.push({
+    if (row.panelistId) {
+      scheduleMap.get(row.id).panelists.push({
         id: Number(row.panelistId),
         name: row.panelistName,
         email: row.panelistEmail,
         department: row.panelistDepartment,
       });
     }
-  }
+  });
 
-  return [...schedules.values()];
+  return [...scheduleMap.values()];
 }
 
 module.exports = {

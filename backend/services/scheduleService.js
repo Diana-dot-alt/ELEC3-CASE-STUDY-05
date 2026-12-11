@@ -54,6 +54,14 @@ async function validateScheduleInput(body) {
 
   const studentGroupId = parsePositiveInteger(body.studentGroupId, "student group ID");
   const roomId = parsePositiveInteger(body.roomId, "room ID");
+  const scheduleTitle =
+    body.scheduleTitle !== undefined
+      ? String(body.scheduleTitle).trim()
+      : "";
+  const description =
+    body.description !== undefined
+      ? String(body.description).trim()
+      : "";
 
   const defenseDate = body.defenseDate;
   const startTime = body.startTime;
@@ -61,6 +69,10 @@ async function validateScheduleInput(body) {
 
   if (!isValidDate(defenseDate)) {
     throw new AppError("Enter a valid defense date.", 400);
+  }
+
+  if (!scheduleTitle) {
+    throw new AppError("Enter a schedule title.", 400);
   }
 
   if (!isValidTime(startTime) || !isValidTime(endTime)) {
@@ -132,6 +144,8 @@ async function validateScheduleInput(body) {
   return {
     studentGroupId,
     projectTitle: groupResult.rows[0].projectTitle,
+    scheduleTitle,
+    description,
     defenseDate,
     startTime: normalizedStart,
     endTime: normalizedEnd,
@@ -154,6 +168,8 @@ async function getScheduleRows(whereClause = "", values = []) {
         TO_CHAR(ds.start_time, 'HH24:MI') AS "startTime",
         TO_CHAR(ds.end_time, 'HH24:MI') AS "endTime",
         ds.defense_type AS "defenseType",
+        ds.schedule_title AS "scheduleTitle",
+        ds.description,
         COALESCE(ds.status, 'draft') AS status,
         COALESCE(
           ARRAY_AGG(DISTINCT sp.panelist_id)
@@ -228,6 +244,32 @@ async function listSchedules(query = {}) {
   return getScheduleRows(whereClause, values);
 }
 
+async function searchSchedules(query) {
+  const term = String(query || "").trim();
+  if (!term) {
+    return listSchedules();
+  }
+
+  const values = [`%${term}%`];
+  return getScheduleRows(
+    `WHERE (
+       sg.group_name ILIKE $1
+       OR sg.project_title ILIKE $1
+       OR COALESCE(ds.schedule_title, '') ILIKE $1
+       OR TO_CHAR(ds.defense_date, 'YYYY-MM-DD') ILIKE $1
+       OR EXISTS (
+         SELECT 1
+         FROM schedule_panelists sp
+         JOIN panelists p ON p.id = sp.panelist_id
+         JOIN users u ON u.id = p.user_id
+         WHERE sp.schedule_id = ds.id
+           AND u.full_name ILIKE $1
+       )
+     )`,
+    values
+  );
+}
+
 async function getScheduleById(id) {
   const scheduleId = parsePositiveInteger(id, "schedule ID");
   const rows = await getScheduleRows("WHERE ds.id = $1", [scheduleId]);
@@ -247,17 +289,21 @@ async function checkScheduleConflicts(body) {
 
 async function createSchedule(body, userId) {
   const data = await validateScheduleInput(body);
-  await validateScheduleConflicts(data);
 
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('defense_schedules'))"
+    );
+    await validateScheduleConflicts(data, null, client);
 
     const result = await client.query(
       `INSERT INTO defense_schedules
-        (group_id, room_id, defense_date, start_time, end_time, defense_type, status, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, 'draft', $7)
+        (group_id, room_id, defense_date, start_time, end_time, defense_type,
+         schedule_title, description, status, created_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9)
        RETURNING id`,
       [
         data.studentGroupId,
@@ -266,6 +312,8 @@ async function createSchedule(body, userId) {
         data.startTime,
         data.endTime,
         data.defenseType,
+        data.scheduleTitle,
+        data.description,
         userId || null,
       ]
     );
@@ -299,12 +347,15 @@ async function updateSchedule(id, body) {
   }
 
   const data = await validateScheduleInput(body);
-  await validateScheduleConflicts(data, scheduleId);
 
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('defense_schedules'))"
+    );
+    await validateScheduleConflicts(data, scheduleId, client);
 
     await client.query(
       `UPDATE defense_schedules
@@ -313,8 +364,10 @@ async function updateSchedule(id, body) {
            defense_date = $3,
            start_time = $4,
            end_time = $5,
-           defense_type = $6
-       WHERE id = $7`,
+           defense_type = $6,
+           schedule_title = $7,
+           description = $8
+       WHERE id = $9`,
       [
         data.studentGroupId,
         data.roomId,
@@ -322,6 +375,8 @@ async function updateSchedule(id, body) {
         data.startTime,
         data.endTime,
         data.defenseType,
+        data.scheduleTitle,
+        data.description,
         scheduleId,
       ]
     );
@@ -347,14 +402,64 @@ async function updateSchedule(id, body) {
   } finally {
     client.release();
   }
+
+}
+
+async function moveSchedule(id, body) {
+  const scheduleId = parsePositiveInteger(id, "schedule ID");
+  const existing = await getScheduleById(scheduleId);
+
+  if (existing.status === "cancelled") {
+    throw new AppError("Cancelled schedules cannot be moved.", 400);
+  }
+
+  const proposed = {
+    studentGroupId: existing.studentGroupId,
+    scheduleTitle: existing.scheduleTitle || existing.projectTitle,
+    description: existing.description || "",
+    defenseDate: body?.defenseDate,
+    startTime: body?.startTime,
+    endTime: body?.endTime,
+    roomId: existing.roomId,
+    defenseType: existing.defenseType,
+    panelistIds: existing.panelistIds,
+  };
+
+  const data = await validateScheduleInput(proposed);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('defense_schedules'))"
+    );
+    await validateScheduleConflicts(data, scheduleId, client);
+
+    await client.query(
+    `UPDATE defense_schedules
+     SET defense_date = $1,
+         start_time = $2,
+         end_time = $3,
+         updated_at = CURRENT_TIMESTAMP
+     WHERE id = $4`,
+      [data.defenseDate, data.startTime, data.endTime, scheduleId]
+    );
+    await client.query("COMMIT");
+    return getScheduleById(scheduleId);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function cancelSchedule(id) {
   const scheduleId = parsePositiveInteger(id, "schedule ID");
   const existing = await getScheduleById(scheduleId);
 
-  if (existing.status !== "draft") {
-    throw new AppError("Only draft schedules can be cancelled.", 400);
+  if (existing.status === "cancelled") {
+    throw new AppError("Defense schedule is already cancelled.", 400);
   }
 
   await pool.query(
@@ -383,6 +488,8 @@ async function publishSchedule(id) {
 
   const data = {
     studentGroupId: existing.studentGroupId,
+    scheduleTitle: existing.scheduleTitle || existing.projectTitle,
+    description: existing.description || "",
     defenseDate: existing.defenseDate,
     startTime: existing.startTime,
     endTime: existing.endTime,
@@ -390,25 +497,38 @@ async function publishSchedule(id) {
     panelistIds: existing.panelistIds,
   };
 
-  await validateScheduleConflicts(data, scheduleId);
-
-  await pool.query(
-    `UPDATE defense_schedules
-     SET status = 'published'
-     WHERE id = $1`,
-    [scheduleId]
-  );
-
-  return getScheduleById(scheduleId);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('defense_schedules'))"
+    );
+    await validateScheduleConflicts(data, scheduleId, client);
+    await client.query(
+      `UPDATE defense_schedules
+       SET status = 'published'
+       WHERE id = $1`,
+      [scheduleId]
+    );
+    await client.query("COMMIT");
+    return getScheduleById(scheduleId);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 module.exports = {
   parsePositiveInteger,
   listSchedules,
+  searchSchedules,
   getScheduleById,
   createSchedule,
   checkScheduleConflicts,
   updateSchedule,
+  moveSchedule,
   cancelSchedule,
   listPendingSchedules,
   publishSchedule,

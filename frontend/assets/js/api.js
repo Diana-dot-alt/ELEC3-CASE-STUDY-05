@@ -11,7 +11,13 @@ window.CapstoneApi = (() => {
 
   function getUser() {
     const value = localStorage.getItem("capstoneUser");
-    return value ? JSON.parse(value) : null;
+    if (!value || value === "undefined") return null;
+    try {
+      return JSON.parse(value);
+    } catch {
+      clearAuth();
+      return null;
+    }
   }
 
   function saveAuth(token, user) {
@@ -82,18 +88,19 @@ window.CapstoneApi = (() => {
 document.addEventListener("DOMContentLoaded", () => {
   const pageName = window.location.pathname.split("/").pop() || "";
   const user = window.CapstoneApi.getUser();
+  const userRole = String(user?.role || "").trim().toLowerCase();
   const allowedPages = {
     coordinator: ["dashboard.html", "panelists.html", "availability.html", "students.html", "rooms.html", "schedules.html", "conflicts.html", "publishing.html"],
     panelist: ["panelist-dashboard.html", "panelist-availability.html", "panelist-print.html"],
     student: ["student-schedule.html"],
   };
   const loginPage = pageName === "login.html";
-  if (!loginPage && user?.role && !allowedPages[user.role]?.includes(pageName)) {
+  if (!loginPage && userRole && !allowedPages[userRole]?.includes(pageName)) {
     const destination = {
       coordinator: "dashboard.html",
       panelist: "panelist-dashboard.html",
       student: "student-schedule.html",
-    }[user.role];
+    }[userRole];
     const relativeDestination = window.location.pathname.includes("/pages/")
       ? destination
       : `pages/${destination}`;
@@ -105,8 +112,8 @@ document.addEventListener("DOMContentLoaded", () => {
     : pageName.startsWith("student")
       ? "student"
       : "coordinator";
-  const role = ["coordinator", "panelist", "student"].includes(user?.role)
-    ? user.role
+  const role = ["coordinator", "panelist", "student"].includes(userRole)
+    ? userRole
     : inferredRole;
   const roleLabels = {
     coordinator: "Coordinator",
@@ -157,7 +164,203 @@ document.addEventListener("DOMContentLoaded", () => {
     return icon;
   }
 
+  function appendSidebarLinks(container, items) {
+    items.forEach((item) => {
+      const link = document.createElement("a");
+      const isActive = item.href === pageName;
+      link.href = item.href;
+      if (isActive) {
+        link.classList.add("is-active");
+        link.setAttribute("aria-current", "page");
+      }
+      link.append(makeIcon(item.icon));
+
+      const label = document.createElement("span");
+      label.textContent = item.label;
+      link.append(label);
+      container.append(link);
+    });
+  }
+
+  function renderCoordinatorSidebar(sidebar) {
+    document.body.classList.add("coordinator-calendar-shell");
+    sidebar.className = "calendar-sidebar";
+    sidebar.setAttribute("aria-label", "Coordinator navigation");
+    sidebar.innerHTML = `
+      <div class="calendar-brand">
+        <span class="calendar-brand-mark" aria-hidden="true">CD</span>
+        <span>
+          <strong>Defense Desk</strong>
+          <small>Scheduling workspace</small>
+        </span>
+        <button class="calendar-icon-button calendar-sidebar-close" type="button" aria-label="Close navigation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <section class="calendar-sidebar-section" aria-labelledby="coordinatorMiniCalendarTitle">
+        <div class="calendar-sidebar-heading">
+          <h2 id="coordinatorMiniCalendarTitle">Mini calendar</h2>
+          <div>
+            <button id="coordinatorPreviousMonth" class="calendar-icon-button" type="button" aria-label="Previous month">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button id="coordinatorNextMonth" class="calendar-icon-button" type="button" aria-label="Next month">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>
+        <p id="coordinatorMiniCalendarLabel" class="mini-calendar-label"></p>
+        <div class="mini-calendar-weekdays" aria-hidden="true">
+          <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+        </div>
+        <div id="coordinatorMiniCalendarGrid" class="mini-calendar-grid"></div>
+      </section>
+      <section class="calendar-sidebar-section" aria-label="Search schedules">
+        <label class="calendar-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input id="coordinatorScheduleSearch" type="search" placeholder="Search schedules" autocomplete="off" />
+        </label>
+      </section>
+      <section class="calendar-sidebar-section" aria-labelledby="coordinatorCalendarsTitle">
+        <h2 id="coordinatorCalendarsTitle" class="calendar-sidebar-title">My Calendars</h2>
+        <label class="calendar-filter-option">
+          <input type="checkbox" data-dashboard-status="published" checked />
+          <span class="calendar-filter-dot calendar-filter-dot-published"></span>
+          Published defenses
+        </label>
+        <label class="calendar-filter-option">
+          <input type="checkbox" data-dashboard-status="draft" checked />
+          <span class="calendar-filter-dot calendar-filter-dot-draft"></span>
+          Draft defenses
+        </label>
+        <label class="calendar-filter-option">
+          <input type="checkbox" data-dashboard-status="cancelled" />
+          <span class="calendar-filter-dot calendar-filter-dot-cancelled"></span>
+          Cancelled defenses
+        </label>
+      </section>
+      <section class="calendar-sidebar-section calendar-shortcuts" aria-labelledby="coordinatorShortcutsTitle">
+        <h2 id="coordinatorShortcutsTitle" class="calendar-sidebar-title">Shortcuts</h2>
+        <nav id="coordinatorShortcutLinks" aria-label="Coordinator shortcuts"></nav>
+      </section>
+      <section class="calendar-sidebar-section calendar-shortcuts" aria-labelledby="coordinatorWorkspaceTitle">
+        <h2 id="coordinatorWorkspaceTitle" class="calendar-sidebar-title">Workspace</h2>
+        <nav id="coordinatorWorkspaceLinks" aria-label="More coordinator pages"></nav>
+      </section>
+      <div class="calendar-sidebar-footer">
+        <span id="calendarUserInitials"></span>
+        <div><strong id="calendarUserName"></strong><small>Coordinator account</small></div>
+        <a href="../login.html" aria-label="Sign out">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+        </a>
+      </div>`;
+
+    const shortcutItems = [
+      { href: "availability.html", label: "Panelist availability", icon: "calendar" },
+      { href: "students.html", label: "Groups & students", icon: "graduation" },
+      { href: "panelists.html", label: "Panelist management", icon: "users" },
+    ];
+    const shortcutHrefs = new Set(shortcutItems.map((item) => item.href));
+    appendSidebarLinks(
+      sidebar.querySelector("#coordinatorShortcutLinks"),
+      shortcutItems
+    );
+    appendSidebarLinks(
+      sidebar.querySelector("#coordinatorWorkspaceLinks"),
+      navigation.coordinator.filter((item) => !shortcutHrefs.has(item.href))
+    );
+
+    const name = user?.name || roleLabels.coordinator;
+    sidebar.querySelector("#calendarUserName").textContent = name;
+    sidebar.querySelector("#calendarUserInitials").textContent = name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase() || "C";
+
+    const calendarLabel = sidebar.querySelector("#coordinatorMiniCalendarLabel");
+    const calendarGrid = sidebar.querySelector("#coordinatorMiniCalendarGrid");
+    const today = new Date();
+    let calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+    function formatDateKey(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function renderMiniCalendar() {
+      calendarLabel.textContent = new Intl.DateTimeFormat("en-US", {
+        month: "long",
+        year: "numeric",
+      }).format(calendarMonth);
+
+      const firstDay = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+      const gridStart = new Date(firstDay);
+      gridStart.setDate(firstDay.getDate() - firstDay.getDay());
+      const fragment = document.createDocumentFragment();
+
+      for (let index = 0; index < 42; index += 1) {
+        const date = new Date(gridStart);
+        date.setDate(gridStart.getDate() + index);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.dashboardDate = formatDateKey(date);
+        button.setAttribute("aria-label", new Intl.DateTimeFormat("en-US", {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        }).format(date));
+        button.textContent = String(date.getDate());
+        if (date.getMonth() !== calendarMonth.getMonth()) button.classList.add("is-outside");
+        if (formatDateKey(date) === formatDateKey(today)) button.classList.add("is-today");
+        fragment.append(button);
+      }
+      calendarGrid.replaceChildren(fragment);
+    }
+
+    sidebar.querySelector("#coordinatorPreviousMonth").addEventListener("click", () => {
+      calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
+      renderMiniCalendar();
+    });
+    sidebar.querySelector("#coordinatorNextMonth").addEventListener("click", () => {
+      calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
+      renderMiniCalendar();
+    });
+    calendarGrid.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-dashboard-date]");
+      if (button) {
+        window.location.href = `dashboard.html?date=${encodeURIComponent(button.dataset.dashboardDate)}`;
+      }
+    });
+    sidebar.querySelector("#coordinatorScheduleSearch").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || !event.currentTarget.value.trim()) return;
+      event.preventDefault();
+      const params = new URLSearchParams({ search: event.currentTarget.value.trim() });
+      window.location.href = `dashboard.html?${params.toString()}`;
+    });
+    sidebar.querySelectorAll("[data-dashboard-status]").forEach((checkbox) => {
+      checkbox.addEventListener("change", () => {
+        const statuses = [...sidebar.querySelectorAll("[data-dashboard-status]:checked")]
+          .map((item) => item.dataset.dashboardStatus);
+        const params = new URLSearchParams({ statuses: statuses.join(",") });
+        window.location.href = `dashboard.html?${params.toString()}`;
+      });
+    });
+
+    renderMiniCalendar();
+  }
+
   function renderSidebar(sidebar) {
+    if (role === "coordinator") {
+      renderCoordinatorSidebar(sidebar);
+      return;
+    }
+
     const brand = document.createElement("div");
     brand.className = "sidebar-brand";
     brand.innerHTML = '<span class="sidebar-brand-mark" aria-hidden="true">CD</span><span class="sidebar-brand-copy"><strong>Defense Desk</strong><small>Scheduling workspace</small></span>';
@@ -219,11 +422,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   const sidebar = document.getElementById("dashboardSidebar");
-  if (sidebar) renderSidebar(sidebar);
+  if (sidebar && pageName !== "dashboard.html") renderSidebar(sidebar);
 
   const menuButton = document.getElementById("menuButton");
   const overlay = document.getElementById("dashboardOverlay");
-  if (menuButton && sidebar && overlay) {
+  if (menuButton && sidebar && overlay && pageName !== "dashboard.html") {
     function setMenuOpen(isOpen, restoreFocus = false) {
       sidebar.classList.toggle("is-open", isOpen);
       overlay.classList.toggle("is-visible", isOpen);
@@ -243,7 +446,7 @@ document.addEventListener("DOMContentLoaded", () => {
     sidebar.querySelectorAll("a").forEach((link) => {
       link.addEventListener("click", () => setMenuOpen(false));
     });
-    sidebar.querySelector(".sidebar-close")?.addEventListener("click", () => setMenuOpen(false, true));
+    sidebar.querySelector(".sidebar-close, .calendar-sidebar-close")?.addEventListener("click", () => setMenuOpen(false, true));
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && menuButton.getAttribute("aria-expanded") === "true") {
         setMenuOpen(false, true);

@@ -29,6 +29,9 @@ describe("Capstone Defense Scheduling API", () => {
     await pool.query("DELETE FROM defense_schedules");
     await pool.query("DELETE FROM panelist_availabilities");
     await pool.query("DELETE FROM student_groups WHERE group_name = 'Test Group'");
+    await pool.query(
+      "DELETE FROM class_list WHERE email LIKE 'test.student%@example.com'"
+    );
     await pool.query("DELETE FROM rooms WHERE room_name = 'Test Room'");
     await pool.query("DELETE FROM users WHERE email = 'test.panelist@example.com'");
   });
@@ -40,6 +43,20 @@ describe("Capstone Defense Scheduling API", () => {
     expect(response.body.success).toBe(true);
     expect(response.body.data.status).toBe("ok");
   });
+
+  test.each(["http://localhost:3000", "http://localhost:5500"])(
+    "allows the local development origin %s",
+    async (origin) => {
+      const response = await request(app)
+        .options("/api/auth/login")
+        .set("Origin", origin)
+        .set("Access-Control-Request-Method", "POST")
+        .set("Access-Control-Request-Headers", "content-type");
+
+      expect(response.status).toBe(204);
+      expect(response.headers["access-control-allow-origin"]).toBe(origin);
+    }
+  );
 
   test("login succeeds and invalid credentials fail", async () => {
     const valid = await request(app).post("/api/auth/login").send({
@@ -157,15 +174,23 @@ describe("Capstone Defense Scheduling API", () => {
       });
     expect(invalid.status).toBe(400);
 
+    const students = await pool.query(
+      `INSERT INTO class_list (full_name, email, class_section)
+       VALUES
+         ('Test Student 1', 'test.student1@example.com', 'CS-4A'),
+         ('Test Student 2', 'test.student2@example.com', 'CS-4A'),
+         ('Test Student 3', 'test.student3@example.com', 'CS-4A'),
+         ('Test Student 4', 'test.student4@example.com', 'CS-4A')
+       RETURNING id`
+    );
+
     const created = await request(app)
       .post("/api/groups")
       .set(headers)
       .send({
         groupName: "Test Group",
         projectTitle: "Test Project",
-        representativeName: "Test Student",
-        representativeEmail: "test.student@example.com",
-        members: ["Test Student"],
+        memberIds: students.rows.map((student) => Number(student.id)),
         status: "active",
       });
     expect(created.status).toBe(201);
@@ -210,6 +235,7 @@ describe("Capstone Defense Scheduling API", () => {
       .set(headers)
       .send({
         studentGroupId: 1,
+        scheduleTitle: "Final Defense",
         defenseDate: "2026-12-20",
         startTime: "11:00",
         endTime: "10:00",
@@ -233,6 +259,7 @@ describe("Capstone Defense Scheduling API", () => {
       .set(headers)
       .send({
         studentGroupId: 1,
+        scheduleTitle: "Final Defense",
         defenseDate: "2026-12-20",
         startTime: "09:00",
         endTime: "10:00",
@@ -241,11 +268,23 @@ describe("Capstone Defense Scheduling API", () => {
       });
     expect(first.status).toBe(201);
 
+    const moved = await request(app)
+      .patch(`/api/schedules/${first.body.data.id}/move`)
+      .set(headers)
+      .send({
+        defenseDate: "2026-12-20",
+        startTime: "10:00",
+        endTime: "11:00",
+      });
+    expect(moved.status).toBe(200);
+    expect(moved.body.data.startTime).toBe("10:00");
+
     const overlap = await request(app)
       .post("/api/schedules")
       .set(headers)
       .send({
         studentGroupId: 1,
+        scheduleTitle: "Final Defense",
         defenseDate: "2026-12-20",
         startTime: "09:30",
         endTime: "10:30",
@@ -253,6 +292,12 @@ describe("Capstone Defense Scheduling API", () => {
         panelistIds: [1],
       });
     expect(overlap.status).toBe(409);
+
+    const cancelled = await request(app)
+      .patch(`/api/schedules/${first.body.data.id}/cancel`)
+      .set(headers);
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.data.status).toBe("cancelled");
   });
 
   test("conflict-check endpoint validates without creating a schedule", async () => {
@@ -279,6 +324,7 @@ describe("Capstone Defense Scheduling API", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({
         studentGroupId: 1,
+        scheduleTitle: "Final Defense",
         defenseDate: "2026-12-20",
         startTime: "09:00",
         endTime: "10:00",
@@ -317,6 +363,7 @@ describe("Capstone Defense Scheduling API", () => {
       .send({
         studentGroupId: 1,
         projectTitle: "Test Defense",
+        scheduleTitle: "Test Defense",
         defenseDate: "2026-12-20",
         startTime: "13:00",
         endTime: "14:00",

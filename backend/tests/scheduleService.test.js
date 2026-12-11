@@ -7,6 +7,7 @@ const scheduleService = require("../services/scheduleService");
 
 const validInput = {
   studentGroupId: 1,
+  scheduleTitle: "Capstone Defense",
   defenseDate: "2026-12-20",
   startTime: "09:00",
   endTime: "10:00",
@@ -18,7 +19,7 @@ function mockValidScheduleLookups(availabilityRows) {
   pool.query
     .mockResolvedValueOnce({
       rowCount: 1,
-      rows: [{ id: 1, projectTitle: "Capstone Project" }],
+      rows: [{ id: 1, projectTitle: "Capstone Project", status: "active" }],
     })
     .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 1 }] })
     .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 1 }] })
@@ -35,6 +36,7 @@ function mockValidScheduleLookups(availabilityRows) {
   }
 
   pool.query.mockResolvedValueOnce({ rowCount: 0, rows: [] });
+  pool.query.mockResolvedValueOnce({ rowCount: 0, rows: [] });
 }
 
 describe("schedule conflict checks", () => {
@@ -50,6 +52,31 @@ describe("schedule conflict checks", () => {
     ).rejects.toMatchObject({
       statusCode: 409,
       errors: ["Panelist One is not available for the entire defense session."],
+    });
+
+  });
+
+  test("rejects a panelist's explicitly unavailable time", async () => {
+    pool.query
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: 1, projectTitle: "Capstone Project", status: "active" }],
+      })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 1 }] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 1 }] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 5 }] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 8 }] })
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ full_name: "Panelist One" }],
+      })
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] });
+
+    await expect(
+      scheduleService.checkScheduleConflicts(validInput)
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      errors: ["Panelist One has marked this time as unavailable."],
     });
   });
 

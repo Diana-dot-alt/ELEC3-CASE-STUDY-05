@@ -17,7 +17,7 @@
         }
       };
     </script>
-    <link rel="stylesheet" href="../assets/css/style.css" />
+    <link rel="stylesheet" href="../assets/css/style.css?v=8" />
     <script src="../assets/js/api.js" defer></script>
     <script src="../assets/js/publishing.js" defer></script>
   </head>
@@ -67,6 +67,14 @@
             <p id="reviewCount" class="mt-1 text-sm text-slate-500"></p>
           </section>
 
+          <section class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4">
+            <div>
+              <h2 class="font-bold text-navy-900">Gmail Invitations</h2>
+              <p class="text-xs text-slate-500">Authorize Gmail once, then publish and send PDF invitations.</p>
+            </div>
+            <button id="authorizeGmailButton" type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700">Authorize Google Gmail</button>
+          </section>
+
           <div
             id="publishingNotice"
             class="mb-4 hidden rounded-lg px-4 py-3 text-sm"
@@ -105,6 +113,18 @@
                   </tr>
                 </thead>
                 <tbody id="reviewTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+          <section id="emailLogSection" class="mt-6 hidden overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div class="border-b border-slate-200 px-5 py-4">
+              <h2 class="font-bold text-navy-900">Invitation Delivery Log</h2>
+              <p class="text-xs text-slate-500">Gmail API acceptance is recorded; inbox receipt is not inferred.</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full">
+                <thead><tr class="bg-slate-50 text-left text-xs uppercase text-slate-500"><th class="px-5 py-3">Recipient</th><th class="px-5 py-3">Type</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Attempts</th><th class="px-5 py-3">Result</th></tr></thead>
+                <tbody id="emailLogTableBody"></tbody>
               </table>
             </div>
           </section>

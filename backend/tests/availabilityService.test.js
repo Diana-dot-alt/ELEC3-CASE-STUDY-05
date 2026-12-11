@@ -153,6 +153,28 @@ describe("availability role and ownership rules", () => {
     ).resolves.toEqual(newRecord);
   });
 
+  test("panelists can mark an unavailable time period", async () => {
+    const unavailableRecord = {
+      id: 13,
+      panelistId: 1,
+      date: validInput.date,
+      status: "unavailable",
+    };
+    pool.query
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 1 }] })
+      .mockResolvedValueOnce({ rowCount: 0, rows: [] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [unavailableRecord] });
+
+    await expect(
+      availabilityService.createAvailability(
+        { role: "panelist", panelistId: 1 },
+        { ...validInput, status: "unavailable" }
+      )
+    ).resolves.toEqual(unavailableRecord);
+
+    expect(pool.query.mock.calls[2][1]).toContain("unavailable");
+  });
+
   test("panelists cannot update or delete another panelist's records", async () => {
     pool.query
       .mockResolvedValueOnce({

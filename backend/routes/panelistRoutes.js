@@ -14,5 +14,6 @@ router.get("/:id", panelistController.getPanelist);
 router.post("/", panelistController.createPanelist);
 router.put("/:id", panelistController.updatePanelist);
 router.patch("/:id/deactivate", panelistController.deactivatePanelist);
+router.delete("/:id", panelistController.deletePanelist);
 
 module.exports = router;

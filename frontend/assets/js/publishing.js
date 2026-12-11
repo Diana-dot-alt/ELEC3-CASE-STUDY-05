@@ -23,6 +23,37 @@ function showNotice(message, isSuccess) {
   notice.classList.remove("hidden");
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+async function loadEmailLogs(scheduleId) {
+  const section = document.getElementById("emailLogSection");
+  const body = document.getElementById("emailLogTableBody");
+  try {
+    const logs = await window.CapstoneApi.request(
+      `/schedules/${scheduleId}/email-logs`
+    );
+    section.classList.toggle("hidden", logs.length === 0);
+    body.innerHTML = logs.map((log) => `
+      <tr class="border-t text-sm">
+        <td class="px-5 py-3">${escapeHtml(log.recipientEmail)}</td>
+        <td class="px-5 py-3">${escapeHtml(log.recipientType)}</td>
+        <td class="px-5 py-3">${escapeHtml(log.status)}</td>
+        <td class="px-5 py-3">${log.attemptCount}</td>
+        <td class="px-5 py-3">${escapeHtml(log.messageId || log.errorMessage || "-")}</td>
+      </tr>
+    `).join("");
+  } catch (error) {
+    showNotice(error.message, false);
+  }
+}
+
 async function loadData() {
   try {
     [schedules, groups, rooms, panelists] = await Promise.all([
@@ -58,7 +89,7 @@ function render() {
           <td class="px-5 py-4">${room?.name || "Unknown"}</td>
           <td class="px-5 py-4"><span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">Pending review</span></td>
           <td class="px-5 py-4"><span class="status-badge status-draft">Draft</span></td>
-          <td class="px-5 py-4"><button type="button" class="publish-schedule rounded-md border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-700" data-id="${schedule.id}">Publish</button></td>
+          <td class="px-5 py-4"><button type="button" class="publish-schedule rounded-md border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-700" data-id="${schedule.id}">Publish &amp; Send Invitations</button></td>
         </tr>`;
       }).join("")
     : '<tr><td colspan="6" class="px-5 py-10 text-center text-slate-500">No schedules match the selected filters.</td></tr>';
@@ -67,10 +98,19 @@ function render() {
 tableBody.addEventListener("click", async (event) => {
   const button = event.target.closest(".publish-schedule");
   if (!button) return;
-  if (!window.confirm("Publish this defense schedule?")) return;
+  if (!window.confirm("Validate this schedule and send Gmail invitations to every assigned recipient?")) return;
   try {
-    await window.CapstoneApi.request(`/schedules/${button.dataset.id}/publish`, { method: "PATCH" });
-    showNotice("Schedule published successfully.", true);
+    const result = await window.CapstoneApi.request(
+      `/schedules/${button.dataset.id}/send-invitations`,
+      { method: "POST" }
+    );
+    showNotice(
+      result.status === "published"
+        ? `Schedule published. Gmail accepted ${result.sent} invitation${result.sent === 1 ? "" : "s"}.`
+        : `Gmail accepted ${result.sent} invitation(s); ${result.failed} failed. Retry failed recipients after resolving the error.`,
+      result.status === "published"
+    );
+    await loadEmailLogs(button.dataset.id);
     await loadData();
   } catch (error) {
     showNotice(error.message, false);
@@ -79,4 +119,12 @@ tableBody.addEventListener("click", async (event) => {
 
 searchInput.addEventListener("input", render);
 statusFilter?.addEventListener("change", render);
+document.getElementById("authorizeGmailButton").addEventListener("click", async () => {
+  try {
+    const result = await window.CapstoneApi.request("/oauth/authorize");
+    window.open(result.url, "_blank", "noopener,noreferrer");
+  } catch (error) {
+    showNotice(error.message, false);
+  }
+});
 loadData();

@@ -1,5 +1,6 @@
 
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 const panelistService = require("../services/panelistService");
 const { sendSuccess } = require("../utils/apiResponse");
 const AppError = require("../utils/AppError");
@@ -42,7 +43,9 @@ async function createPanelist(req, res, next) {
     }
 
     const passwordHash = await bcrypt.hash(
-      typeof password === "string" ? password : "Panelist123!",
+      typeof password === "string"
+        ? password
+        : crypto.randomBytes(32).toString("hex"),
       10
     );
 
@@ -87,6 +90,20 @@ async function deactivatePanelist(req, res, next) {
   }
 }
 
+async function deletePanelist(req, res, next) {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) {
+      throw new AppError("Panelist ID must be a positive integer.", 400);
+    }
+
+    const panelist = await panelistService.deletePanelist(id);
+    sendSuccess(res, 200, "Panelist deleted successfully.", panelist);
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function getPanelistSchedule(req, res, next) {
   try {
     const id = parseId(req.params.id);
@@ -115,5 +132,6 @@ module.exports = {
   createPanelist,
   updatePanelist,
   deactivatePanelist,
+  deletePanelist,
   getPanelistSchedule
 };

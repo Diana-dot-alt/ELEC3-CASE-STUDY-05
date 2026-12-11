@@ -22,6 +22,7 @@ function validateInput(body) {
 
   const errors = [];
   const panelistId = parsePositiveInteger(body.panelistId);
+  const status = String(body.status || "available").toLowerCase();
 
   if (!panelistId) {
     errors.push("panelistId must be a positive integer.");
@@ -61,6 +62,10 @@ function validateInput(body) {
     errors.push("End time must be later than start time.");
   }
 
+  if (!["available", "unavailable"].includes(status)) {
+    errors.push("status must be available or unavailable.");
+  }
+
   if (errors.length > 0) {
     throw new AppError(
       "Invalid availability information.",
@@ -73,7 +78,8 @@ function validateInput(body) {
     panelistId,
     date: body.date,
     startTime: body.startTime,
-    endTime: body.endTime
+    endTime: body.endTime,
+    status
   };
 }
 
@@ -145,6 +151,7 @@ async function findAvailability(id) {
        TO_CHAR(availability_date, 'YYYY-MM-DD') AS date,
        TO_CHAR(start_time, 'HH24:MI') AS "startTime",
        TO_CHAR(end_time, 'HH24:MI') AS "endTime",
+       status,
        created_at AS "createdAt",
        updated_at AS "updatedAt"
      FROM panelist_availabilities
@@ -178,6 +185,7 @@ async function listAvailability(user, query = {}) {
       TO_CHAR(a.availability_date, 'YYYY-MM-DD') AS date,
       TO_CHAR(a.start_time, 'HH24:MI') AS "startTime",
       TO_CHAR(a.end_time, 'HH24:MI') AS "endTime",
+      a.status,
       a.created_at AS "createdAt",
       a.updated_at AS "updatedAt"
     FROM panelist_availabilities a
@@ -308,19 +316,21 @@ async function createAvailability(user, body) {
 
   const result = await pool.query(
     `INSERT INTO panelist_availabilities
-      (panelist_id, availability_date, start_time, end_time)
-     VALUES ($1, $2, $3, $4)
+      (panelist_id, availability_date, start_time, end_time, status)
+     VALUES ($1, $2, $3, $4, $5)
      RETURNING
        id,
        panelist_id AS "panelistId",
        TO_CHAR(availability_date, 'YYYY-MM-DD') AS date,
        TO_CHAR(start_time, 'HH24:MI') AS "startTime",
-       TO_CHAR(end_time, 'HH24:MI') AS "endTime"`,
+       TO_CHAR(end_time, 'HH24:MI') AS "endTime",
+       status`,
     [
       input.panelistId,
       input.date,
       input.startTime,
-      input.endTime
+      input.endTime,
+      input.status
     ]
   );
 
@@ -363,19 +373,22 @@ async function updateAvailability(user, id, body) {
          availability_date = $2,
          start_time = $3,
          end_time = $4,
+         status = $5,
          updated_at = CURRENT_TIMESTAMP
-     WHERE id = $5
+     WHERE id = $6
      RETURNING
        id,
        panelist_id AS "panelistId",
        TO_CHAR(availability_date, 'YYYY-MM-DD') AS date,
        TO_CHAR(start_time, 'HH24:MI') AS "startTime",
-       TO_CHAR(end_time, 'HH24:MI') AS "endTime"`,
+       TO_CHAR(end_time, 'HH24:MI') AS "endTime",
+       status`,
     [
       input.panelistId,
       input.date,
       input.startTime,
       input.endTime,
+      input.status,
       id
     ]
   );

@@ -12,19 +12,20 @@
       <nav class="info-page-nav" aria-label="Project information">
         <a href="how-it-works.html">How it Works</a>
         <a href="ui-before-and-after.html" aria-current="page">UI before and after</a>
+        <a href="system-architecture.html">System architecture</a>
         <a class="info-page-nav-back" href="login.html">&larr; Back to sign in</a>
       </nav>
       <header class="comparison-heading">
         <p>CAPSTONE DEFENSE SCHEDULING SYSTEM</p>
         <h1>Before and after review</h1>
-        <span>A visual review of the coordinator dashboard and sign-in experience.</span>
+        <span>A visual review of the coordinator workspace and sign-in experience.</span>
       </header>
 
       <section class="comparison-review-section" aria-labelledby="dashboardReviewTitle">
         <div class="comparison-section-heading">
           <p>01 / COORDINATOR WORKSPACE</p>
-          <h2 id="dashboardReviewTitle">The admin dashboard</h2>
-          <span>The updated workspace keeps the scheduling data familiar while making navigation and status easier to scan.</span>
+          <h2 id="dashboardReviewTitle">The coordinator workspace</h2>
+          <span>The updated workspace keeps coordinator navigation visible while making scheduled defense dates easier to scan.</span>
         </div>
 
         <div class="comparison-grid" aria-label="Dashboard before and after">
@@ -73,44 +74,13 @@
           <article class="comparison-card">
             <div class="comparison-card-heading">
               <span class="comparison-label comparison-label-after">AFTER</span>
-              <h3>Updated dashboard</h3>
-              <p>Role-aware navigation with clearer active states and workspace styling.</p>
+              <h3>Updated calendar</h3>
+              <p>Coordinator navigation and scheduled defense dates in the crimson calendar design.</p>
             </div>
-            <div class="dashboard-preview dashboard-preview-after" aria-label="Illustrative preview of the updated dashboard">
-              <aside class="dashboard-preview-sidebar">
-                <strong><b>CD</b> Defense Desk</strong>
-                <small>Scheduling workspace</small>
-                <nav aria-label="Updated dashboard navigation">
-                  <span class="is-selected"><i>01</i> Overview</span>
-                  <span><i>02</i> Panelists</span>
-                  <span><i>03</i> Availability</span>
-                  <span><i>04</i> Student groups</span>
-                  <span><i>05</i> Rooms</span>
-                  <span><i>06</i> Schedules</span>
-                  <span><i>07</i> Conflict check</span>
-                  <span><i>08</i> Review &amp; publish</span>
-                </nav>
-                <div class="dashboard-preview-account"><b>CO</b><span>Coordinator<small>Coordinator</small></span></div>
-              </aside>
-              <div class="dashboard-preview-content">
-                <header><span>COORDINATOR / DASHBOARD</span><b>Sign out</b></header>
-                <h4>Welcome, Coordinator!</h4>
-                <p>Here is an overview of defense scheduling activities.</p>
-                <div class="dashboard-preview-metrics">
-                  <span><small>PANELISTS</small><b>--</b></span>
-                  <span><small>STUDENT GROUPS</small><b>--</b></span>
-                  <span><small>ROOMS</small><b>--</b></span>
-                  <span><small>DRAFT SESSIONS</small><b>--</b></span>
-                  <span><small>PUBLISHED</small><b>--</b></span>
-                </div>
-                <div class="dashboard-preview-table">
-                  <strong>Recent Defense Schedules</strong>
-                  <div>Date &amp; Time <span>Group</span><span>Project</span><span>Room</span></div>
-                  <small>Search schedules by date, group, project, room, or status.</small>
-                </div>
-              </div>
+            <div class="dashboard-preview dashboard-preview-after dashboard-preview-after-image">
+              <img src="assets/images/coordinator-calendar-after.png" alt="Coordinator calendar for December 2026 showing scheduled defense dates on the 13th and 20th." width="836" height="626" />
             </div>
-            <p class="comparison-caption">The figures are illustrative placeholders; the live dashboard loads its counts and schedules from the API.</p>
+            <p class="comparison-caption">The updated calendar keeps the coordinator navigation visible and shows where defenses are scheduled.</p>
           </article>
         </div>
 
@@ -119,11 +89,11 @@
           <table class="comparison-table">
             <thead><tr><th>Before</th><th>After</th><th>Why it matters</th></tr></thead>
             <tbody>
-              <tr><td>Plain text coordinator links.</td><td>Role-aware sidebar with icons, selected-page state, and account identity.</td><td>People can see where they are and find the tools for their role.</td></tr>
-              <tr><td>Simple white summary tiles on a flat page background.</td><td>Consistent workspace surfaces, accent color, and clearer spacing.</td><td>The five counts read as one overview instead of unrelated numbers.</td></tr>
-              <tr><td>Schedule details in a wide table.</td><td>Searchable schedule list with date, group, project, room, and status.</td><td>Coordinators can narrow the list using the details they know.</td></tr>
+              <tr><td>Basic coordinator links beside the dashboard.</td><td>Coordinator navigation stays visible above the calendar.</td><td>Related workspace areas remain easy to reach while planning.</td></tr>
+              <tr><td>Summary cards show counts but not their placement across the month.</td><td>Monthly calendar grid with highlighted dates and schedule labels.</td><td>Coordinators can scan the month to find scheduled defense days.</td></tr>
+              <tr><td>Recent schedules appear as rows in a dashboard table.</td><td>Scheduled groups appear on their assigned calendar dates.</td><td>Schedule placement is clear at a glance.</td></tr>
               <tr><td>Mobile menu closed with basic overlay and Escape handling.</td><td>Responsive drawer with close control and focus return.</td><td>Keyboard and touch users can open and dismiss navigation reliably.</td></tr>
-              <tr><td>Counts and schedule rows come from the API.</td><td>The same live data remains; no decorative or invented metrics were added.</td><td>Visual polish should not make operational figures less trustworthy.</td></tr>
+              <tr><td>Schedule information is listed separately from calendar dates.</td><td>Calendar entries reflect the existing defense schedule records.</td><td>The calendar shows saved placements rather than inventing dates for unscheduled groups.</td></tr>
             </tbody>
           </table>
         </div>

@@ -143,6 +143,11 @@
         <form id="scheduleForm" novalidate class="px-6 py-5">
           <div id="scheduleFormNotice" class="hidden" role="status"></div>
           <div class="grid gap-4 sm:grid-cols-2">
+            <div class="sm:col-span-2">
+              <label class="mb-2 block text-sm font-semibold" for="scheduleTitle">Schedule Title</label>
+              <input id="scheduleTitle" type="text" class="management-input" />
+              <p id="scheduleTitleError" class="mt-1 min-h-[18px] text-xs text-red-600"></p>
+            </div>
             <div>
               <label class="mb-2 block text-sm font-semibold" for="scheduleGroup">Student Group</label>
               <select id="scheduleGroup" class="management-select w-full">
@@ -176,6 +181,10 @@
               <p class="mb-2 text-sm font-semibold">Panelists</p>
               <div id="schedulePanelists" class="grid gap-2 sm:grid-cols-2"></div>
               <p id="schedulePanelistsError" class="mt-1 min-h-[18px] text-xs text-red-600"></p>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="mb-2 block text-sm font-semibold" for="scheduleDescription">Description or Remarks</label>
+              <textarea id="scheduleDescription" class="management-input h-24 py-3"></textarea>
             </div>
           </div>
           <div class="mt-6 flex justify-end gap-3">

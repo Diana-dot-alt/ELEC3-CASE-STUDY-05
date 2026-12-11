@@ -5,6 +5,7 @@ const isPanelist = user?.role === "panelist";
 const dateInput = document.getElementById("availabilityDate");
 const startInput = document.getElementById("availabilityStart");
 const endInput = document.getElementById("availabilityEnd");
+const statusInput = document.getElementById("availabilityStatus");
 const form = document.getElementById("availabilityForm");
 const tableBody = document.getElementById("availabilityTableBody");
 const searchInput = document.getElementById("availabilitySearch");
@@ -20,6 +21,66 @@ const isPanelistPage = Boolean(form);
 let records = [];
 let panelists = [];
 let editingId = null;
+let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+
+function dateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function formatCalendarDate(date) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
+function renderCalendar() {
+  const calendar = document.getElementById("availabilityCalendar");
+  const title = document.getElementById("availabilityCalendarTitle");
+  if (!calendar || !title) return;
+
+  title.textContent = formatCalendarDate(calendarMonth);
+  const first = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+  const start = new Date(first);
+  start.setDate(first.getDate() - first.getDay());
+  const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const cells = [];
+
+  for (let index = 0; index < 42; index += 1) {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    const key = dateKey(date);
+    const dayRecords = records.filter((record) => record.date === key);
+    const isOutside = date.getMonth() !== calendarMonth.getMonth();
+    const isToday = key === dateKey(new Date());
+
+    cells.push(`
+      <div class="availability-calendar-day ${isOutside ? "is-outside" : ""}">
+        <span class="${isToday ? "is-today" : ""}">${date.getDate()}</span>
+        ${dayRecords.map((record) => `
+          <button type="button" class="availability-calendar-record is-${record.status || "available"}" data-availability-id="${record.id}">
+            ${formatTime(record.startTime)}–${formatTime(record.endTime)}
+            ${isCoordinator ? ` · ${escapeHtml(record.name || `Panelist ${record.panelistId}`)}` : ""}
+          </button>
+        `).join("")}
+      </div>
+    `);
+  }
+
+  calendar.innerHTML = `
+    <div class="availability-calendar-weekdays">${weekdays.map((day) => `<span>${day}</span>`).join("")}</div>
+    <div class="availability-calendar-grid">${cells.join("")}</div>
+  `;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
 
 function showNotice(message, isSuccess = false) {
   if (!notice) return;
@@ -126,8 +187,11 @@ function render() {
     const statusCell = appendCell(row, "");
     const status = document.createElement("span");
     status.className =
-      "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700";
-    status.textContent = "Available";
+      record.status === "unavailable"
+        ? "rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700"
+        : "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700";
+    status.textContent =
+      record.status === "unavailable" ? "Unavailable" : "Available";
     statusCell.append(status);
 
     if (isPanelist) {
@@ -180,6 +244,7 @@ async function loadData() {
     }
 
     render();
+    renderCalendar();
     return true;
   } catch (error) {
     showNotice(error.message);
@@ -213,6 +278,7 @@ if (form && isPanelist) {
       date: dateInput.value,
       startTime: startInput.value,
       endTime: endInput.value,
+      status: statusInput?.value || "available",
     });
 
     try {
@@ -255,6 +321,7 @@ if (tableBody) {
       dateInput.value = record.date;
       startInput.value = record.startTime;
       endInput.value = record.endTime;
+      if (statusInput) statusInput.value = record.status || "available";
       if (submitButton) submitButton.textContent = "Update Availability";
       cancelEditButton?.classList.remove("hidden");
       form.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -284,6 +351,19 @@ document
   .getElementById("refreshAvailability")
   ?.addEventListener("click", loadData);
 cancelEditButton?.addEventListener("click", resetForm);
+document.getElementById("availabilityPreviousMonth")?.addEventListener("click", () => {
+  calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
+  renderCalendar();
+});
+document.getElementById("availabilityNextMonth")?.addEventListener("click", () => {
+  calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
+  renderCalendar();
+});
+document.getElementById("availabilityToday")?.addEventListener("click", () => {
+  const now = new Date();
+  calendarMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  renderCalendar();
+});
 
 if (form && isCoordinator) {
   form.classList.add("hidden");

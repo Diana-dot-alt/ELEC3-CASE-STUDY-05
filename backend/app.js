@@ -10,6 +10,8 @@ const availabilityRoutes = require("./routes/availabilityRoutes");
 const groupRoutes = require("./routes/groupRoutes");
 const roomRoutes = require("./routes/roomRoutes");
 const scheduleRoutes = require("./routes/scheduleRoutes");
+const classListRoutes = require("./routes/classListRoutes");
+const emailRoutes = require("./routes/emailRoutes");
 const notFoundHandler = require("./middleware/notFoundHandler");
 const errorHandler = require("./middleware/errorHandler");
 
@@ -25,6 +27,8 @@ app.use("/api/availability", availabilityRoutes);
 app.use("/api/groups", groupRoutes);
 app.use("/api/rooms", roomRoutes);
 app.use("/api/schedules", scheduleRoutes);
+app.use("/api/class-list", classListRoutes);
+app.use("/api", emailRoutes);
 
 app.use(express.static(path.join(__dirname, "../frontend")));
 app.get("/", (request, response) => {

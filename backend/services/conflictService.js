@@ -6,7 +6,11 @@ function hasTimeOverlap(firstStart, firstEnd, secondStart, secondEnd) {
   return firstStart < secondEnd && firstEnd > secondStart;
 }
 
-async function detectScheduleConflicts(proposed, excludeScheduleId = null) {
+async function detectScheduleConflicts(
+  proposed,
+  excludeScheduleId = null,
+  database = pool
+) {
   const conflicts = [];
   const {
     defenseDate,
@@ -19,19 +23,20 @@ async function detectScheduleConflicts(proposed, excludeScheduleId = null) {
 
   // Check each panelist's availability.
   for (const panelistId of panelistIds) {
-    const availability = await pool.query(
+    const availability = await database.query(
       `SELECT id
        FROM panelist_availabilities
        WHERE panelist_id = $1
          AND availability_date = $2
          AND start_time <= $3
          AND end_time >= $4
+         AND status = 'available'
        LIMIT 1`,
       [panelistId, defenseDate, startTime, endTime]
     );
 
     if (availability.rowCount === 0) {
-      const nameResult = await pool.query(
+      const nameResult = await database.query(
         `SELECT u.full_name
          FROM panelists p
          JOIN users u ON u.id = p.user_id
@@ -42,10 +47,34 @@ async function detectScheduleConflicts(proposed, excludeScheduleId = null) {
       const name = nameResult.rows[0]?.full_name || `Panelist ${panelistId}`;
       conflicts.push(`${name} is not available for the entire defense session.`);
     }
+
+    const unavailable = await database.query(
+      `SELECT id
+       FROM panelist_availabilities
+       WHERE panelist_id = $1
+         AND availability_date = $2
+         AND start_time < $4
+         AND end_time > $3
+         AND status = 'unavailable'
+       LIMIT 1`,
+      [panelistId, defenseDate, startTime, endTime]
+    );
+
+    if (unavailable.rowCount > 0) {
+      const nameResult = await database.query(
+        `SELECT u.full_name
+         FROM panelists p
+         JOIN users u ON u.id = p.user_id
+         WHERE p.id = $1`,
+        [panelistId]
+      );
+      const name = nameResult.rows[0]?.full_name || `Panelist ${panelistId}`;
+      conflicts.push(`${name} has marked this time as unavailable.`);
+    }
   }
 
   // Find existing schedules that overlap in date and time.
-  const existingResult = await pool.query(
+  const existingResult = await database.query(
     `SELECT
         ds.id,
         ds.group_id AS "studentGroupId",
@@ -83,7 +112,7 @@ async function detectScheduleConflicts(proposed, excludeScheduleId = null) {
 
   // Check panelist conflicts.
   for (const schedule of existingSchedules) {
-    const assignedResult = await pool.query(
+    const assignedResult = await database.query(
       `SELECT panelist_id
        FROM schedule_panelists
        WHERE schedule_id = $1`,
@@ -94,7 +123,7 @@ async function detectScheduleConflicts(proposed, excludeScheduleId = null) {
 
     for (const panelistId of panelistIds) {
       if (assignedIds.includes(Number(panelistId))) {
-        const nameResult = await pool.query(
+        const nameResult = await database.query(
           `SELECT u.full_name
            FROM panelists p
            JOIN users u ON u.id = p.user_id
@@ -111,12 +140,20 @@ async function detectScheduleConflicts(proposed, excludeScheduleId = null) {
   return [...new Set(conflicts)];
 }
 
-async function validateScheduleConflicts(proposed, excludeScheduleId = null) {
+async function validateScheduleConflicts(
+  proposed,
+  excludeScheduleId = null,
+  database = pool
+) {
   if (proposed.endTime <= proposed.startTime) {
     throw new AppError("End time must be later than start time.", 400);
   }
 
-  const conflicts = await detectScheduleConflicts(proposed, excludeScheduleId);
+  const conflicts = await detectScheduleConflicts(
+    proposed,
+    excludeScheduleId,
+    database
+  );
 
   if (conflicts.length > 0) {
     throw new AppError("Scheduling conflict detected.", 409, conflicts);

@@ -39,6 +39,7 @@ A web-based Node.js and Express application for coordinating capstone defense sc
    ```
 
 Open `http://localhost:5500/login.html`.
+Do not open `frontend/login.html` directly with a `file://` URL; browser requests from local files are blocked by the backend's CORS policy.
 
 ## Demo Accounts
 
@@ -76,6 +77,7 @@ Railway uses the root `Dockerfile` and `railway.json`. The container serves the 
 ## API Areas
 
 - Authentication: `/api/auth`
+- Class list: `/api/class-list`
 - Panelists: `/api/panelists`
 - Availability: `/api/availability`
 - Student groups: `/api/groups`
@@ -83,3 +85,15 @@ Railway uses the root `Dockerfile` and `railway.json`. The container serves the 
 - Defense schedules: `/api/schedules`
 
 All protected routes require `Authorization: Bearer <token>`. Coordinator endpoints are role-protected; panelists and student accounts are restricted to their own data.
+
+## Google Gmail OAuth Setup
+
+1. In Google Cloud Console, create an OAuth 2.0 Web application client.
+2. Configure the OAuth consent screen and add the scope `https://www.googleapis.com/auth/gmail.send`. If the app is in Testing mode, add the authorizing account as a test user.
+3. Add `http://localhost:3000/api/oauth/callback` as an authorized redirect URI.
+4. Copy the client ID and secret to `backend/.env` using `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+5. Set `GOOGLE_REDIRECT_URI` to the callback URL above.
+6. Open the publishing page, choose **Authorize Google Gmail**, complete consent, and save the returned refresh token as `GOOGLE_REFRESH_TOKEN` in `backend/.env`.
+7. Restart the backend. Never commit `.env`, credentials, access tokens, or refresh tokens.
+
+The system sends a separate PDF invitation to each assigned group member and panelist, records each Gmail API result, and publishes only after all pending recipients are accepted. Gmail API acceptance does not prove inbox delivery or recipient opening.
